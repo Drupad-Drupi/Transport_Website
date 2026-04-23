@@ -17,40 +17,25 @@ export default function Login({ setPage }) {
     setLoading(true)
 
     try {
-      // 📡 Fetch user
+      // 📡 Fetch user by phone
       const { data, error } = await supabase
         .from('admins')
         .select('*')
         .eq('phone', phone.trim())
 
-      console.log("DATA:", data)
-      console.log("ERROR:", error)
-
-      if (error) {
-        alert("Database error")
-        setLoading(false)
-        return
-      }
-
-      if (!data || data.length === 0) {
-        alert("User not found")
+      if (error || !data || data.length === 0) {
+        alert("Invalid login")
         setLoading(false)
         return
       }
 
       const user = data[0]
 
-      // 🔍 Debug logs (VERY IMPORTANT)
-      console.log("Entered:", password)
-      console.log("DB Hash:", user.password)
-
-      // 🔑 Compare password
+      // 🔑 Compare secure hashed password
       const isMatch = await bcrypt.compare(password, user.password)
 
-      console.log("Match:", isMatch)
-
       if (!isMatch) {
-        alert("Wrong password")
+        alert("Invalid login")
         setLoading(false)
         return
       }
@@ -60,7 +45,6 @@ export default function Login({ setPage }) {
       setPage('admin')
 
     } catch (err) {
-      console.error(err)
       alert("Something went wrong")
     }
 
@@ -117,7 +101,8 @@ export default function Login({ setPage }) {
             padding: '12px',
             marginBottom: '15px',
             borderRadius: '5px',
-            border: '1px solid #ddd'
+            border: '1px solid #ddd',
+            boxSizing: 'border-box'
           }}
         />
 
@@ -131,7 +116,8 @@ export default function Login({ setPage }) {
             padding: '12px',
             marginBottom: '20px',
             borderRadius: '5px',
-            border: '1px solid #ddd'
+            border: '1px solid #ddd',
+            boxSizing: 'border-box'
           }}
         />
 
@@ -146,7 +132,8 @@ export default function Login({ setPage }) {
             border: 'none',
             borderRadius: '5px',
             fontWeight: 'bold',
-            cursor: 'pointer'
+            cursor: loading ? 'not-allowed' : 'pointer',
+            opacity: loading ? 0.7 : 1
           }}
         >
           {loading ? "Logging in..." : "Login"}
