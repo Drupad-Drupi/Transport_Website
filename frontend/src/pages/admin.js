@@ -15,8 +15,12 @@ export default function Admin({ setPage }) {
     return () => window.removeEventListener('resize', checkSize)
   }, [])
 
+  // 🔄 Updated Fetch: Shows everything, ordered by name
   const fetchCompanies = async () => {
-    const { data } = await supabase.from('companies').select('*').order('created_at', { ascending: false })
+    const { data } = await supabase
+      .from('companies')
+      .select('*')
+      .order('name', { ascending: true })
     setCompanies(data || [])
   }
 
@@ -26,16 +30,21 @@ export default function Admin({ setPage }) {
 
   const addCompany = async () => {
     if (!companyInput.trim()) return
+    // Note: Ensure your DB has is_active default as true
     await supabase.from('companies').insert([{ name: companyInput.trim() }])
     setCompanyInput('')
     fetchCompanies()
   }
 
-  const deleteCompany = async (id) => {
-    if (window.confirm("Delete this company?")) {
-      await supabase.from('companies').delete().eq('id', id)
-      fetchCompanies()
-    }
+  // ✅ New Toggle Function (Soft Delete)
+  const toggleCompany = async (id, currentStatus) => {
+    const { error } = await supabase
+      .from('companies')
+      .update({ is_active: !currentStatus })
+      .eq('id', id)
+    
+    if (error) alert("Error updating status")
+    else fetchCompanies()
   }
 
   const logout = () => {
@@ -75,7 +84,7 @@ export default function Admin({ setPage }) {
       background: '#f0f2f5' 
     }}>
 
-      {/* --- NAVIGATION (Sidebar for PC, Topbar for Mobile) --- */}
+      {/* --- NAVIGATION --- */}
       <div style={{
         width: isMobile ? '100%' : '260px',
         background: isMobile ? '#fff' : '#1a1a1a',
@@ -87,7 +96,6 @@ export default function Admin({ setPage }) {
         zIndex: 10,
         overflowX: isMobile ? 'auto' : 'visible'
       }}>
-        {/* LOGO & TITLE */}
         <div style={{ 
           display: 'flex', 
           alignItems: 'center', 
@@ -96,7 +104,7 @@ export default function Admin({ setPage }) {
           marginBottom: isMobile ? '15px' : '30px' 
         }}>
           <div style={{ display: 'flex', alignItems: 'center', flexDirection: isMobile ? 'row' : 'column' }}>
-            <img src="/logo.png" style={{ width: '40px', borderRadius: '50%', marginRight: isMobile ? '10px' : '0' }} />
+            <img src="/logo.png" style={{ width: '40px', borderRadius: '50%', marginRight: isMobile ? '10px' : '0' }} alt="logo" />
             <div style={{ textAlign: isMobile ? 'left' : 'center' }}>
               <h3 style={{ fontSize: '14px', margin: 0, letterSpacing: '1px' }}>GURUPRASAD</h3>
               {!isMobile && <div style={{ fontSize: '10px', color: '#888' }}>ADMIN CONTROL</div>}
@@ -105,7 +113,6 @@ export default function Admin({ setPage }) {
           {isMobile && <button onClick={logout} style={{ border: 'none', background: 'none', color: 'red', fontWeight: 'bold' }}>Logout</button>}
         </div>
 
-        {/* MENU ITEMS */}
         <div style={{ 
           display: 'flex', 
           flexDirection: isMobile ? 'row' : 'column', 
@@ -142,12 +149,14 @@ export default function Admin({ setPage }) {
               gap: '15px' 
             }}>
               <div style={cardStyle}>
-                <h4 style={{ color: '#888', margin: 0 }}>Total Companies</h4>
+                <h4 style={{ color: '#888', margin: 0 }}>Total Registered</h4>
                 <h1 style={{ fontSize: '32px', margin: '10px 0', color: '#cc0000' }}>{companies.length}</h1>
               </div>
               <div style={cardStyle}>
-                <h4 style={{ color: '#888', margin: 0 }}>Active Drivers</h4>
-                <h1 style={{ fontSize: '32px', margin: '10px 0', color: '#333' }}>--</h1>
+                <h4 style={{ color: '#888', margin: 0 }}>Active Companies</h4>
+                <h1 style={{ fontSize: '32px', margin: '10px 0', color: '#28a745' }}>
+                  {companies.filter(c => c.is_active).length}
+                </h1>
               </div>
             </div>
           </div>
@@ -173,19 +182,34 @@ export default function Admin({ setPage }) {
                 <thead>
                   <tr style={{ textAlign: 'left', borderBottom: '2px solid #f0f0f0', color: '#888', fontSize: '14px' }}>
                     <th style={{ padding: '12px' }}>Company Name</th>
-                    <th style={{ padding: '12px', textAlign: 'right' }}>Actions</th>
+                    <th style={{ padding: '12px', textAlign: 'right' }}>Status / Action</th>
                   </tr>
                 </thead>
                 <tbody>
                   {companies.map(c => (
-                    <tr key={c.id} style={{ borderBottom: '1px solid #f0f0f0' }}>
-                      <td style={{ padding: '12px', fontSize: '14px', fontWeight: '500' }}>{c.name}</td>
+                    <tr key={c.id} style={{ 
+                      borderBottom: '1px solid #f0f0f0', 
+                      opacity: c.is_active ? 1 : 0.6,
+                      background: c.is_active ? 'transparent' : '#f9f9f9'
+                    }}>
+                      <td style={{ padding: '12px', fontSize: '14px', fontWeight: '500' }}>
+                        {c.name} {!c.is_active && <span style={{color: '#888', fontSize: '12px', marginLeft: '5px'}}>(Disabled)</span>}
+                      </td>
                       <td style={{ padding: '12px', textAlign: 'right' }}>
                         <button 
-                          onClick={() => deleteCompany(c.id)}
-                          style={{ background: 'none', border: 'none', color: '#ff4d4d', cursor: 'pointer', fontSize: '12px' }}
+                          onClick={() => toggleCompany(c.id, c.is_active)}
+                          style={{ 
+                            background: c.is_active ? '#ffebeb' : '#ebffeb', 
+                            border: `1px solid ${c.is_active ? '#ff4d4d' : '#28a745'}`, 
+                            color: c.is_active ? '#ff4d4d' : '#28a745', 
+                            padding: '6px 12px',
+                            borderRadius: '6px',
+                            cursor: 'pointer', 
+                            fontSize: '12px',
+                            fontWeight: 'bold'
+                          }}
                         >
-                          🗑️ Delete
+                          {c.is_active ? 'Disable' : 'Activate'}
                         </button>
                       </td>
                     </tr>
@@ -212,7 +236,6 @@ export default function Admin({ setPage }) {
           from { opacity: 0; transform: translateY(10px); }
           to { opacity: 1; transform: translateY(0); }
         }
-        /* Custom scrollbar for mobile top nav */
         ::-webkit-scrollbar { height: 4px; }
         ::-webkit-scrollbar-thumb { background: #ddd; border-radius: 10px; }
       `}</style>
