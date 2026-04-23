@@ -16,7 +16,6 @@ export default function Login({ setPage }) {
       .select('*')
       .eq('phone', phone)
       .eq('password', password)
-      .single()
 
     if (error || !data) {
       alert('Invalid login')
