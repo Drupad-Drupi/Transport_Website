@@ -7,7 +7,7 @@ export default function Admin({ setPage }) {
   const [companyInput, setCompanyInput] = useState('')
   const [isMobile, setIsMobile] = useState(false)
 
-  // 📱 Handle Responsive Logic
+  // 📱 Detect screen size for responsive UI
   useEffect(() => {
     const checkSize = () => setIsMobile(window.innerWidth < 768)
     checkSize()
@@ -15,7 +15,7 @@ export default function Admin({ setPage }) {
     return () => window.removeEventListener('resize', checkSize)
   }, [])
 
-  // 🔄 Updated Fetch: Shows everything, ordered by name
+  // 🔄 Fetch all companies (Active & Inactive)
   const fetchCompanies = async () => {
     const { data } = await supabase
       .from('companies')
@@ -28,15 +28,32 @@ export default function Admin({ setPage }) {
     fetchCompanies()
   }, [])
 
+  // ➕ Add Company with Duplicate Check
   const addCompany = async () => {
-    if (!companyInput.trim()) return
-    // Note: Ensure your DB has is_active default as true
-    await supabase.from('companies').insert([{ name: companyInput.trim() }])
-    setCompanyInput('')
-    fetchCompanies()
+    const name = companyInput.trim()
+    if (!name) return
+
+    // Prevent Duplicates (Case-Insensitive)
+    const isDuplicate = companies.some(
+      (c) => c.name.toLowerCase() === name.toLowerCase()
+    )
+
+    if (isDuplicate) {
+      alert("This company name already exists!")
+      return
+    }
+
+    const { error } = await supabase.from('companies').insert([{ name }])
+    
+    if (error) {
+      alert("Error adding company")
+    } else {
+      setCompanyInput('')
+      fetchCompanies()
+    }
   }
 
-  // ✅ New Toggle Function (Soft Delete)
+  // ✅ Toggle Company Status (Soft Delete)
   const toggleCompany = async (id, currentStatus) => {
     const { error } = await supabase
       .from('companies')
@@ -66,7 +83,7 @@ export default function Admin({ setPage }) {
         background: tab === id ? 'linear-gradient(to right, #ff4d4d, #cc0000)' : 'transparent',
         color: tab === id ? 'white' : isMobile ? '#333' : '#fff',
         transition: '0.3s',
-        fontSize: isMobile ? '12px' : '15px',
+        fontSize: isMobile ? '13px' : '15px',
         whiteSpace: 'nowrap'
       }}
     >
@@ -84,17 +101,16 @@ export default function Admin({ setPage }) {
       background: '#f0f2f5' 
     }}>
 
-      {/* --- NAVIGATION --- */}
+      {/* --- SIDEBAR / TOPBAR --- */}
       <div style={{
         width: isMobile ? '100%' : '260px',
         background: isMobile ? '#fff' : '#1a1a1a',
         color: isMobile ? '#333' : '#fff',
         padding: '15px',
         display: 'flex',
-        flexDirection: isMobile ? 'column' : 'column',
+        flexDirection: 'column',
         boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
-        zIndex: 10,
-        overflowX: isMobile ? 'auto' : 'visible'
+        zIndex: 10
       }}>
         <div style={{ 
           display: 'flex', 
@@ -106,7 +122,7 @@ export default function Admin({ setPage }) {
           <div style={{ display: 'flex', alignItems: 'center', flexDirection: isMobile ? 'row' : 'column' }}>
             <img src="/logo.png" style={{ width: '40px', borderRadius: '50%', marginRight: isMobile ? '10px' : '0' }} alt="logo" />
             <div style={{ textAlign: isMobile ? 'left' : 'center' }}>
-              <h3 style={{ fontSize: '14px', margin: 0, letterSpacing: '1px' }}>GURUPRASAD</h3>
+              <h3 style={{ fontSize: '14px', margin: 0 }}>GURUPRASAD</h3>
               {!isMobile && <div style={{ fontSize: '10px', color: '#888' }}>ADMIN CONTROL</div>}
             </div>
           </div>
@@ -131,10 +147,10 @@ export default function Admin({ setPage }) {
         )}
       </div>
 
-      {/* --- MAIN CONTENT --- */}
+      {/* --- MAIN CONTENT AREA --- */}
       <div style={{ 
         flex: 1, 
-        padding: isMobile ? '20px' : '40px', 
+        padding: isMobile ? '15px' : '40px', 
         overflowY: 'auto',
         boxSizing: 'border-box'
       }}>
@@ -172,15 +188,16 @@ export default function Admin({ setPage }) {
                 placeholder="Enter Company Name"
                 value={companyInput}
                 onChange={(e) => setCompanyInput(e.target.value)}
+                onKeyPress={(e) => e.key === 'Enter' && addCompany()}
                 style={inputStyle}
               />
               <button onClick={addCompany} style={buttonStyle}>Add Company</button>
             </div>
 
             <div style={{ ...cardStyle, padding: '10px', overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '300px' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '320px' }}>
                 <thead>
-                  <tr style={{ textAlign: 'left', borderBottom: '2px solid #f0f0f0', color: '#888', fontSize: '14px' }}>
+                  <tr style={{ textAlign: 'left', borderBottom: '2px solid #f0f0f0', color: '#888', fontSize: '13px' }}>
                     <th style={{ padding: '12px' }}>Company Name</th>
                     <th style={{ padding: '12px', textAlign: 'right' }}>Status / Action</th>
                   </tr>
@@ -190,10 +207,10 @@ export default function Admin({ setPage }) {
                     <tr key={c.id} style={{ 
                       borderBottom: '1px solid #f0f0f0', 
                       opacity: c.is_active ? 1 : 0.6,
-                      background: c.is_active ? 'transparent' : '#f9f9f9'
+                      background: c.is_active ? 'transparent' : '#fcfcfc'
                     }}>
                       <td style={{ padding: '12px', fontSize: '14px', fontWeight: '500' }}>
-                        {c.name} {!c.is_active && <span style={{color: '#888', fontSize: '12px', marginLeft: '5px'}}>(Disabled)</span>}
+                        {c.name} {!c.is_active && <span style={{color: '#999', fontSize: '11px', marginLeft: '5px'}}>(Inactive)</span>}
                       </td>
                       <td style={{ padding: '12px', textAlign: 'right' }}>
                         <button 
@@ -202,8 +219,8 @@ export default function Admin({ setPage }) {
                             background: c.is_active ? '#ffebeb' : '#ebffeb', 
                             border: `1px solid ${c.is_active ? '#ff4d4d' : '#28a745'}`, 
                             color: c.is_active ? '#ff4d4d' : '#28a745', 
-                            padding: '6px 12px',
-                            borderRadius: '6px',
+                            padding: '6px 14px',
+                            borderRadius: '8px',
                             cursor: 'pointer', 
                             fontSize: '12px',
                             fontWeight: 'bold'
@@ -220,9 +237,9 @@ export default function Admin({ setPage }) {
           </div>
         )}
 
-        {/* PLACEHOLDERS */}
+        {/* CONSTRUCTION PLACEHOLDERS */}
         {(tab === 'drivers' || tab === 'helpers') && (
-          <div style={{ textAlign: 'center', marginTop: '50px', color: '#888' }}>
+          <div style={{ textAlign: 'center', marginTop: '60px', color: '#888' }}>
             <div style={{ fontSize: '40px' }}>🚧</div>
             <h3>Module under construction</h3>
           </div>
@@ -236,14 +253,14 @@ export default function Admin({ setPage }) {
           from { opacity: 0; transform: translateY(10px); }
           to { opacity: 1; transform: translateY(0); }
         }
-        ::-webkit-scrollbar { height: 4px; }
+        /* Mobile Scrollbar Hide */
+        ::-webkit-scrollbar { height: 4px; width: 6px; }
         ::-webkit-scrollbar-thumb { background: #ddd; border-radius: 10px; }
       `}</style>
     </div>
   )
 }
 
-// --- Styles ---
 const cardStyle = {
   background: '#fff',
   padding: '20px',
@@ -258,7 +275,7 @@ const inputStyle = {
   borderRadius: '8px',
   border: '1px solid #ddd',
   outline: 'none',
-  fontSize: '15px'
+  fontSize: '16px' // Better for mobile keyboards
 }
 
 const buttonStyle = {
