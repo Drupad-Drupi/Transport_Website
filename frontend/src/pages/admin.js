@@ -2,14 +2,21 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 
 export default function Admin({ setPage }) {
-
   const [tab, setTab] = useState('dashboard')
   const [companies, setCompanies] = useState([])
   const [companyInput, setCompanyInput] = useState('')
+  const [isMobile, setIsMobile] = useState(false)
 
-  // 🔄 Fetch companies
+  // 📱 Handle Responsive Logic
+  useEffect(() => {
+    const checkSize = () => setIsMobile(window.innerWidth < 768)
+    checkSize()
+    window.addEventListener('resize', checkSize)
+    return () => window.removeEventListener('resize', checkSize)
+  }, [])
+
   const fetchCompanies = async () => {
-    const { data } = await supabase.from('companies').select('*')
+    const { data } = await supabase.from('companies').select('*').order('created_at', { ascending: false })
     setCompanies(data || [])
   }
 
@@ -17,121 +24,237 @@ export default function Admin({ setPage }) {
     fetchCompanies()
   }, [])
 
-  // ➕ Add company
   const addCompany = async () => {
     if (!companyInput.trim()) return
-
-    await supabase.from('companies').insert([{ name: companyInput }])
+    await supabase.from('companies').insert([{ name: companyInput.trim() }])
     setCompanyInput('')
     fetchCompanies()
   }
 
-  // ❌ Delete company
   const deleteCompany = async (id) => {
-    await supabase.from('companies').delete().eq('id', id)
-    fetchCompanies()
+    if (window.confirm("Delete this company?")) {
+      await supabase.from('companies').delete().eq('id', id)
+      fetchCompanies()
+    }
   }
 
+  const logout = () => {
+    localStorage.removeItem('admin')
+    setPage('home')
+  }
+
+  // Sidebar/Nav Item Component
+  const MenuItem = ({ id, label, icon }) => (
+    <div
+      onClick={() => setTab(id)}
+      style={{
+        padding: isMobile ? '10px 12px' : '12px 20px',
+        margin: isMobile ? '0 5px' : '8px 0',
+        borderRadius: '10px',
+        cursor: 'pointer',
+        display: 'flex',
+        alignItems: 'center',
+        background: tab === id ? 'linear-gradient(to right, #ff4d4d, #cc0000)' : 'transparent',
+        color: tab === id ? 'white' : isMobile ? '#333' : '#fff',
+        transition: '0.3s',
+        fontSize: isMobile ? '12px' : '15px',
+        whiteSpace: 'nowrap'
+      }}
+    >
+      <span style={{ marginRight: isMobile ? '5px' : '10px' }}>{icon}</span>
+      {label}
+    </div>
+  )
+
   return (
-    <div style={{ display: 'flex', height: '100vh', fontFamily: 'sans-serif' }}>
+    <div style={{ 
+      display: 'flex', 
+      flexDirection: isMobile ? 'column' : 'row', 
+      height: '100vh', 
+      fontFamily: "'Segoe UI', Roboto, sans-serif", 
+      background: '#f0f2f5' 
+    }}>
 
-      {/* SIDEBAR */}
+      {/* --- NAVIGATION (Sidebar for PC, Topbar for Mobile) --- */}
       <div style={{
-        width: '220px',
-        background: '#111',
-        color: 'white',
-        padding: '20px'
+        width: isMobile ? '100%' : '260px',
+        background: isMobile ? '#fff' : '#1a1a1a',
+        color: isMobile ? '#333' : '#fff',
+        padding: '15px',
+        display: 'flex',
+        flexDirection: isMobile ? 'column' : 'column',
+        boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
+        zIndex: 10,
+        overflowX: isMobile ? 'auto' : 'visible'
       }}>
-        <h3>Admin Panel</h3>
+        {/* LOGO & TITLE */}
+        <div style={{ 
+          display: 'flex', 
+          alignItems: 'center', 
+          justifyContent: isMobile ? 'space-between' : 'center',
+          flexDirection: isMobile ? 'row' : 'column',
+          marginBottom: isMobile ? '15px' : '30px' 
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', flexDirection: isMobile ? 'row' : 'column' }}>
+            <img src="/logo.png" style={{ width: '40px', borderRadius: '50%', marginRight: isMobile ? '10px' : '0' }} />
+            <div style={{ textAlign: isMobile ? 'left' : 'center' }}>
+              <h3 style={{ fontSize: '14px', margin: 0, letterSpacing: '1px' }}>GURUPRASAD</h3>
+              {!isMobile && <div style={{ fontSize: '10px', color: '#888' }}>ADMIN CONTROL</div>}
+            </div>
+          </div>
+          {isMobile && <button onClick={logout} style={{ border: 'none', background: 'none', color: 'red', fontWeight: 'bold' }}>Logout</button>}
+        </div>
 
-        <p style={{ cursor: 'pointer' }} onClick={() => setTab('dashboard')}>Dashboard</p>
-        <p style={{ cursor: 'pointer' }} onClick={() => setTab('companies')}>Companies</p>
-        <p style={{ cursor: 'pointer' }} onClick={() => setTab('drivers')}>Drivers</p>
-        <p style={{ cursor: 'pointer' }} onClick={() => setTab('helpers')}>Helpers</p>
-        <p style={{ cursor: 'pointer' }} onClick={() => setTab('entry')}>Entry Users</p>
+        {/* MENU ITEMS */}
+        <div style={{ 
+          display: 'flex', 
+          flexDirection: isMobile ? 'row' : 'column', 
+          flex: 1, 
+          overflowX: isMobile ? 'auto' : 'visible',
+          paddingBottom: isMobile ? '5px' : '0'
+        }}>
+          <MenuItem id="dashboard" label="Dash" icon="📊" />
+          <MenuItem id="companies" label="Cos" icon="🏢" />
+          <MenuItem id="drivers" label="Drivers" icon="🚛" />
+          <MenuItem id="helpers" label="Helpers" icon="👥" />
+        </div>
 
-        <hr />
-
-        <p
-          style={{ cursor: 'pointer', color: 'red' }}
-          onClick={() => {
-            localStorage.removeItem('admin')
-            setPage('home')
-          }}
-        >
-          Logout
-        </p>
+        {!isMobile && (
+          <button onClick={logout} style={logoutButtonStyle}>Logout Session</button>
+        )}
       </div>
 
-      {/* MAIN CONTENT */}
-      <div style={{ flex: 1, padding: '30px', background: '#f5f5f5' }}>
-
-        {/* DASHBOARD */}
+      {/* --- MAIN CONTENT --- */}
+      <div style={{ 
+        flex: 1, 
+        padding: isMobile ? '20px' : '40px', 
+        overflowY: 'auto',
+        boxSizing: 'border-box'
+      }}>
+        
+        {/* DASHBOARD TAB */}
         {tab === 'dashboard' && (
-          <>
-            <h2>Dashboard</h2>
-
-            <div style={{
-              background: 'white',
-              padding: '20px',
-              borderRadius: '10px',
-              marginTop: '20px'
+          <div className="fade-in">
+            <h2 style={{ marginBottom: '20px', color: '#333' }}>Business Overview</h2>
+            <div style={{ 
+              display: 'grid', 
+              gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, 1fr)', 
+              gap: '15px' 
             }}>
-              <h3>Total Companies: {companies.length}</h3>
-
-              {companies.map(c => (
-                <div key={c.id}>{c.name}</div>
-              ))}
-            </div>
-          </>
-        )}
-
-        {/* COMPANIES */}
-        {tab === 'companies' && (
-          <>
-            <h2>Companies</h2>
-
-            <div style={{
-              background: 'white',
-              padding: '20px',
-              borderRadius: '10px'
-            }}>
-              <input
-                placeholder="Company Name"
-                value={companyInput}
-                onChange={(e) => setCompanyInput(e.target.value)}
-              />
-
-              <button onClick={addCompany} style={{ marginLeft: '10px' }}>
-                Add
-              </button>
-
-              <div style={{ marginTop: '20px' }}>
-                {companies.map(c => (
-                  <div key={c.id} style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    padding: '8px',
-                    borderBottom: '1px solid #ddd'
-                  }}>
-                    {c.name}
-
-                    <button onClick={() => deleteCompany(c.id)}>
-                      Delete
-                    </button>
-                  </div>
-                ))}
+              <div style={cardStyle}>
+                <h4 style={{ color: '#888', margin: 0 }}>Total Companies</h4>
+                <h1 style={{ fontSize: '32px', margin: '10px 0', color: '#cc0000' }}>{companies.length}</h1>
+              </div>
+              <div style={cardStyle}>
+                <h4 style={{ color: '#888', margin: 0 }}>Active Drivers</h4>
+                <h1 style={{ fontSize: '32px', margin: '10px 0', color: '#333' }}>--</h1>
               </div>
             </div>
-          </>
+          </div>
+        )}
+
+        {/* COMPANIES TAB */}
+        {tab === 'companies' && (
+          <div className="fade-in">
+            <h2 style={{ marginBottom: '20px', color: '#333' }}>Manage Companies</h2>
+            
+            <div style={{ ...cardStyle, display: 'flex', flexDirection: isMobile ? 'column' : 'row', gap: '10px', marginBottom: '20px' }}>
+              <input
+                placeholder="Enter Company Name"
+                value={companyInput}
+                onChange={(e) => setCompanyInput(e.target.value)}
+                style={inputStyle}
+              />
+              <button onClick={addCompany} style={buttonStyle}>Add Company</button>
+            </div>
+
+            <div style={{ ...cardStyle, padding: '10px', overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '300px' }}>
+                <thead>
+                  <tr style={{ textAlign: 'left', borderBottom: '2px solid #f0f0f0', color: '#888', fontSize: '14px' }}>
+                    <th style={{ padding: '12px' }}>Company Name</th>
+                    <th style={{ padding: '12px', textAlign: 'right' }}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {companies.map(c => (
+                    <tr key={c.id} style={{ borderBottom: '1px solid #f0f0f0' }}>
+                      <td style={{ padding: '12px', fontSize: '14px', fontWeight: '500' }}>{c.name}</td>
+                      <td style={{ padding: '12px', textAlign: 'right' }}>
+                        <button 
+                          onClick={() => deleteCompany(c.id)}
+                          style={{ background: 'none', border: 'none', color: '#ff4d4d', cursor: 'pointer', fontSize: '12px' }}
+                        >
+                          🗑️ Delete
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
         )}
 
         {/* PLACEHOLDERS */}
-        {tab === 'drivers' && <h2>Drivers (Next Step)</h2>}
-        {tab === 'helpers' && <h2>Helpers (Next Step)</h2>}
-        {tab === 'entry' && <h2>Entry Users (Next Step)</h2>}
+        {(tab === 'drivers' || tab === 'helpers') && (
+          <div style={{ textAlign: 'center', marginTop: '50px', color: '#888' }}>
+            <div style={{ fontSize: '40px' }}>🚧</div>
+            <h3>Module under construction</h3>
+          </div>
+        )}
 
       </div>
+
+      <style>{`
+        .fade-in { animation: fadeIn 0.4s ease-out; }
+        @keyframes fadeIn {
+          from { opacity: 0; transform: translateY(10px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        /* Custom scrollbar for mobile top nav */
+        ::-webkit-scrollbar { height: 4px; }
+        ::-webkit-scrollbar-thumb { background: #ddd; border-radius: 10px; }
+      `}</style>
     </div>
   )
+}
+
+// --- Styles ---
+const cardStyle = {
+  background: '#fff',
+  padding: '20px',
+  borderRadius: '12px',
+  boxShadow: '0 4px 15px rgba(0,0,0,0.05)',
+  boxSizing: 'border-box'
+}
+
+const inputStyle = {
+  flex: 1,
+  padding: '12px',
+  borderRadius: '8px',
+  border: '1px solid #ddd',
+  outline: 'none',
+  fontSize: '15px'
+}
+
+const buttonStyle = {
+  padding: '12px 20px',
+  background: '#cc0000',
+  color: '#fff',
+  border: 'none',
+  borderRadius: '8px',
+  fontWeight: 'bold',
+  cursor: 'pointer'
+}
+
+const logoutButtonStyle = {
+  background: 'rgba(255,255,255,0.05)',
+  border: '1px solid rgba(255,255,255,0.1)',
+  color: '#ff4d4d',
+  padding: '12px',
+  borderRadius: '10px',
+  cursor: 'pointer',
+  fontWeight: 'bold',
+  marginTop: 'auto'
 }

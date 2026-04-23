@@ -8,7 +8,6 @@ export default function Login({ setPage }) {
   const [loading, setLoading] = useState(false)
 
   const login = async () => {
-    // 🔐 Validation
     if (phone.trim().length !== 10) {
       alert("Enter valid phone number")
       return
@@ -17,7 +16,6 @@ export default function Login({ setPage }) {
     setLoading(true)
 
     try {
-      // 📡 Fetch user by phone
       const { data, error } = await supabase
         .from('admins')
         .select('*')
@@ -30,8 +28,6 @@ export default function Login({ setPage }) {
       }
 
       const user = data[0]
-
-      // 🔑 Compare secure hashed password
       const isMatch = await bcrypt.compare(password, user.password)
 
       if (!isMatch) {
@@ -40,7 +36,6 @@ export default function Login({ setPage }) {
         return
       }
 
-      // ✅ Success
       localStorage.setItem('admin', 'true')
       setPage('admin')
 
@@ -54,55 +49,72 @@ export default function Login({ setPage }) {
   return (
     <div style={{
       textAlign: 'center',
-      padding: '40px',
-      background: '#f5f5f5',
+      padding: '40px 20px',
+      background: '#f8f9fa',
       minHeight: '100vh',
-      fontFamily: 'sans-serif'
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      justifyContent: 'center',
+      fontFamily: "'Segoe UI', Roboto, sans-serif",
+      boxSizing: 'border-box'
     }}>
 
-      {/* LOGO */}
+      {/* LOGO - Scales with screen size */}
       <img
         src="/logo.png"
         alt="logo"
         style={{
-          width: '120px',
+          width: 'clamp(80px, 15vw, 110px)',
           borderRadius: '50%',
-          boxShadow: '0 4px 10px rgba(0,0,0,0.2)'
+          boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
+          marginBottom: '20px'
         }}
       />
 
-      {/* TITLE */}
+      {/* TITLE - Fluid typography */}
       <h1 style={{
-        marginTop: '20px',
-        fontSize: '32px',
+        fontSize: 'clamp(1.2rem, 5vw, 2rem)',
         fontWeight: 'bold',
-        color: '#222'
+        color: '#222',
+        margin: '0 0 10px 0',
+        textTransform: 'uppercase'
       }}>
         SRI GURUPRASAD TRANSPORT
       </h1>
 
-      {/* LOGIN BOX */}
+      {/* LOGIN BOX - Fluid width for mobile, capped for laptop */}
       <div style={{
         background: 'white',
-        padding: '30px',
-        borderRadius: '15px',
-        width: '320px',
-        margin: '40px auto',
-        boxShadow: '0 5px 15px rgba(0,0,0,0.1)'
+        padding: 'clamp(20px, 5vw, 40px)',
+        borderRadius: '24px',
+        width: '100%',
+        maxWidth: '380px',
+        boxShadow: '0 10px 25px rgba(0,0,0,0.05)',
+        boxSizing: 'border-box',
+        marginTop: '20px'
       }}>
-        <h3 style={{ marginBottom: '20px', color: '#333' }}>Admin Login</h3>
+        <h3 style={{ 
+          marginBottom: '25px', 
+          color: '#444',
+          fontSize: '1.2rem'
+        }}>Admin Login</h3>
 
         <input
           placeholder="Phone Number"
+          type="tel"
           value={phone}
           onChange={(e) => setPhone(e.target.value)}
           style={{
             width: '100%',
-            padding: '12px',
+            padding: '14px',
             marginBottom: '15px',
-            borderRadius: '5px',
-            border: '1px solid #ddd',
-            boxSizing: 'border-box'
+            borderRadius: '12px',
+            border: '1px solid #eee',
+            background: '#fcfcfc',
+            fontSize: '16px', // Prevents iOS zoom-on-focus
+            boxSizing: 'border-box',
+            outline: 'none'
           }}
         />
 
@@ -113,11 +125,14 @@ export default function Login({ setPage }) {
           onChange={(e) => setPassword(e.target.value)}
           style={{
             width: '100%',
-            padding: '12px',
-            marginBottom: '20px',
-            borderRadius: '5px',
-            border: '1px solid #ddd',
-            boxSizing: 'border-box'
+            padding: '14px',
+            marginBottom: '25px',
+            borderRadius: '12px',
+            border: '1px solid #eee',
+            background: '#fcfcfc',
+            fontSize: '16px',
+            boxSizing: 'border-box',
+            outline: 'none'
           }}
         />
 
@@ -126,35 +141,43 @@ export default function Login({ setPage }) {
           disabled={loading}
           style={{
             width: '100%',
-            padding: '12px',
-            background: 'linear-gradient(to right, #ff4d4d, #cc0000)',
+            padding: '14px',
+            background: 'linear-gradient(135deg, #ff4d4d 0%, #cc0000 100%)',
             color: 'white',
             border: 'none',
-            borderRadius: '5px',
+            borderRadius: '12px',
             fontWeight: 'bold',
             cursor: loading ? 'not-allowed' : 'pointer',
-            opacity: loading ? 0.7 : 1
+            opacity: loading ? 0.7 : 1,
+            fontSize: '16px',
+            transition: 'transform 0.2s'
           }}
+          onMouseDown={(e) => !loading && (e.currentTarget.style.transform = 'scale(0.98)')}
+          onMouseUp={(e) => !loading && (e.currentTarget.style.transform = 'scale(1)')}
         >
-          {loading ? "Logging in..." : "Login"}
+          {loading ? "Verifying..." : "Login"}
         </button>
 
-        <br /><br />
-
-        <button
-          onClick={() => setPage('home')}
-          style={{
-            background: 'transparent',
-            border: 'none',
-            color: '#888',
-            cursor: 'pointer',
-            textDecoration: 'underline'
-          }}
-        >
-          Back to Home
-        </button>
+        <div style={{ marginTop: '25px' }}>
+          <button
+            onClick={() => setPage('home')}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: '#999',
+              cursor: 'pointer',
+              textDecoration: 'underline',
+              fontSize: '14px'
+            }}
+          >
+            Back to Home
+          </button>
+        </div>
       </div>
 
+      <footer style={{ marginTop: '40px', color: '#ccc', fontSize: '12px' }}>
+        Secure Admin Access Only
+      </footer>
     </div>
   )
 }
