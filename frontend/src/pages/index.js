@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
+import bcrypt from 'bcryptjs' // Added bcrypt import
 
 export default function Login({ setPage }) {
   const [phone, setPhone] = useState('')
@@ -11,17 +12,28 @@ export default function Login({ setPage }) {
       return
     }
 
+    // 1. Fetch the user by phone only (we can't query by hashed password directly)
     const { data, error } = await supabase
       .from('admins')
       .select('*')
       .eq('phone', phone)
-      .eq('password', password)
 
-    if (error || !data) {
+    if (error || !data || data.length === 0) {
       alert('Invalid login')
       return
     }
 
+    const user = data[0]
+
+    // 2. Compare the entered password with the hashed password from the DB
+    const isMatch = await bcrypt.compare(password, user.password)
+
+    if (!isMatch) {
+      alert('Invalid login')
+      return
+    }
+
+    // Success!
     localStorage.setItem('admin', 'true')
     setPage('admin')
   }
@@ -54,7 +66,7 @@ export default function Login({ setPage }) {
         SRI GURUPRASAD TRANSPORT
       </h1>
 
-      {/* LOGIN FORM - NOW ALWAYS VISIBLE */}
+      {/* LOGIN FORM */}
       <div style={{
         background: 'white',
         padding: '30px',
