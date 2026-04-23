@@ -15,7 +15,7 @@ export default function Admin({ setPage }) {
     return () => window.removeEventListener('resize', checkSize)
   }, [])
 
-  // 🔄 Fetch all companies (Active & Inactive)
+  // 🔄 Fetch all companies
   const fetchCompanies = async () => {
     const { data } = await supabase
       .from('companies')
@@ -28,12 +28,10 @@ export default function Admin({ setPage }) {
     fetchCompanies()
   }, [])
 
-  // ➕ Add Company with Duplicate Check
   const addCompany = async () => {
     const name = companyInput.trim()
     if (!name) return
 
-    // Prevent Duplicates (Case-Insensitive)
     const isDuplicate = companies.some(
       (c) => c.name.toLowerCase() === name.toLowerCase()
     )
@@ -44,16 +42,13 @@ export default function Admin({ setPage }) {
     }
 
     const { error } = await supabase.from('companies').insert([{ name }])
-    
-    if (error) {
-      alert("Error adding company")
-    } else {
+    if (error) alert("Error adding company")
+    else {
       setCompanyInput('')
       fetchCompanies()
     }
   }
 
-  // ✅ Toggle Company Status (Soft Delete)
   const toggleCompany = async (id, currentStatus) => {
     const { error } = await supabase
       .from('companies')
@@ -137,6 +132,7 @@ export default function Admin({ setPage }) {
           paddingBottom: isMobile ? '5px' : '0'
         }}>
           <MenuItem id="dashboard" label="Dash" icon="📊" />
+          <MenuItem id="entry" label="Entry" icon="📝" />
           <MenuItem id="companies" label="Cos" icon="🏢" />
           <MenuItem id="drivers" label="Drivers" icon="🚛" />
           <MenuItem id="helpers" label="Helpers" icon="👥" />
@@ -161,15 +157,15 @@ export default function Admin({ setPage }) {
             <h2 style={{ marginBottom: '20px', color: '#333' }}>Business Overview</h2>
             <div style={{ 
               display: 'grid', 
-              gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, 1fr)', 
+              gridTemplateColumns: isMobile ? '1fr' : 'repeat(2, 1fr)', 
               gap: '15px' 
             }}>
               <div style={cardStyle}>
-                <h4 style={{ color: '#888', margin: 0 }}>Total Registered</h4>
+                <h4 style={{ color: '#888', margin: 0 }}>Total Companies</h4>
                 <h1 style={{ fontSize: '32px', margin: '10px 0', color: '#cc0000' }}>{companies.length}</h1>
               </div>
               <div style={cardStyle}>
-                <h4 style={{ color: '#888', margin: 0 }}>Active Companies</h4>
+                <h4 style={{ color: '#888', margin: 0 }}>Active Now</h4>
                 <h1 style={{ fontSize: '32px', margin: '10px 0', color: '#28a745' }}>
                   {companies.filter(c => c.is_active).length}
                 </h1>
@@ -182,36 +178,27 @@ export default function Admin({ setPage }) {
         {tab === 'companies' && (
           <div className="fade-in">
             <h2 style={{ marginBottom: '20px', color: '#333' }}>Manage Companies</h2>
-            
             <div style={{ ...cardStyle, display: 'flex', flexDirection: isMobile ? 'column' : 'row', gap: '10px', marginBottom: '20px' }}>
               <input
                 placeholder="Enter Company Name"
                 value={companyInput}
                 onChange={(e) => setCompanyInput(e.target.value)}
-                onKeyPress={(e) => e.key === 'Enter' && addCompany()}
                 style={inputStyle}
               />
               <button onClick={addCompany} style={buttonStyle}>Add Company</button>
             </div>
-
-            <div style={{ ...cardStyle, padding: '10px', overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '320px' }}>
+            <div style={{ ...cardStyle, padding: '10px' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead>
                   <tr style={{ textAlign: 'left', borderBottom: '2px solid #f0f0f0', color: '#888', fontSize: '13px' }}>
                     <th style={{ padding: '12px' }}>Company Name</th>
-                    <th style={{ padding: '12px', textAlign: 'right' }}>Status / Action</th>
+                    <th style={{ padding: '12px', textAlign: 'right' }}>Status</th>
                   </tr>
                 </thead>
                 <tbody>
                   {companies.map(c => (
-                    <tr key={c.id} style={{ 
-                      borderBottom: '1px solid #f0f0f0', 
-                      opacity: c.is_active ? 1 : 0.6,
-                      background: c.is_active ? 'transparent' : '#fcfcfc'
-                    }}>
-                      <td style={{ padding: '12px', fontSize: '14px', fontWeight: '500' }}>
-                        {c.name} {!c.is_active && <span style={{color: '#999', fontSize: '11px', marginLeft: '5px'}}>(Inactive)</span>}
-                      </td>
+                    <tr key={c.id} style={{ borderBottom: '1px solid #f0f0f0', opacity: c.is_active ? 1 : 0.6 }}>
+                      <td style={{ padding: '12px', fontSize: '14px' }}>{c.name}</td>
                       <td style={{ padding: '12px', textAlign: 'right' }}>
                         <button 
                           onClick={() => toggleCompany(c.id, c.is_active)}
@@ -219,11 +206,9 @@ export default function Admin({ setPage }) {
                             background: c.is_active ? '#ffebeb' : '#ebffeb', 
                             border: `1px solid ${c.is_active ? '#ff4d4d' : '#28a745'}`, 
                             color: c.is_active ? '#ff4d4d' : '#28a745', 
-                            padding: '6px 14px',
+                            padding: '6px 12px',
                             borderRadius: '8px',
-                            cursor: 'pointer', 
-                            fontSize: '12px',
-                            fontWeight: 'bold'
+                            cursor: 'pointer', fontSize: '12px'
                           }}
                         >
                           {c.is_active ? 'Disable' : 'Activate'}
@@ -238,10 +223,11 @@ export default function Admin({ setPage }) {
         )}
 
         {/* CONSTRUCTION PLACEHOLDERS */}
-        {(tab === 'drivers' || tab === 'helpers') && (
-          <div style={{ textAlign: 'center', marginTop: '60px', color: '#888' }}>
-            <div style={{ fontSize: '40px' }}>🚧</div>
-            <h3>Module under construction</h3>
+        {(tab === 'entry' || tab === 'drivers' || tab === 'helpers') && (
+          <div style={{ textAlign: 'center', marginTop: '80px', color: '#888' }} className="fade-in">
+            <div style={{ fontSize: '50px', marginBottom: '10px' }}>🚧</div>
+            <h2 style={{ margin: 0, color: '#444' }}>{tab.toUpperCase()}</h2>
+            <p>This module is under construction</p>
           </div>
         )}
 
@@ -253,7 +239,6 @@ export default function Admin({ setPage }) {
           from { opacity: 0; transform: translateY(10px); }
           to { opacity: 1; transform: translateY(0); }
         }
-        /* Mobile Scrollbar Hide */
         ::-webkit-scrollbar { height: 4px; width: 6px; }
         ::-webkit-scrollbar-thumb { background: #ddd; border-radius: 10px; }
       `}</style>
@@ -275,7 +260,7 @@ const inputStyle = {
   borderRadius: '8px',
   border: '1px solid #ddd',
   outline: 'none',
-  fontSize: '16px' // Better for mobile keyboards
+  fontSize: '16px'
 }
 
 const buttonStyle = {
