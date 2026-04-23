@@ -5,43 +5,66 @@ import bcrypt from 'bcryptjs'
 export default function Login({ setPage }) {
   const [phone, setPhone] = useState('')
   const [password, setPassword] = useState('')
+  const [loading, setLoading] = useState(false)
 
   const login = async () => {
-    // 1. Validation
-    if (phone.length !== 10) {
+    // 🔐 Validation
+    if (phone.trim().length !== 10) {
       alert("Enter valid phone number")
       return
     }
 
-    // 2. Fetch User from Supabase
-    const { data, error } = await supabase
-      .from('admins')
-      .select('*')
-      .eq('phone', phone)
+    setLoading(true)
 
-    if (error || !data || data.length === 0) {
-      alert('Invalid login')
-      return
+    try {
+      // 📡 Fetch user
+      const { data, error } = await supabase
+        .from('admins')
+        .select('*')
+        .eq('phone', phone.trim())
+
+      console.log("DATA:", data)
+      console.log("ERROR:", error)
+
+      if (error) {
+        alert("Database error")
+        setLoading(false)
+        return
+      }
+
+      if (!data || data.length === 0) {
+        alert("User not found")
+        setLoading(false)
+        return
+      }
+
+      const user = data[0]
+
+      // 🔍 Debug logs (VERY IMPORTANT)
+      console.log("Entered:", password)
+      console.log("DB Hash:", user.password)
+
+      // 🔑 Compare password
+      const isMatch = await bcrypt.compare(password, user.password)
+
+      console.log("Match:", isMatch)
+
+      if (!isMatch) {
+        alert("Wrong password")
+        setLoading(false)
+        return
+      }
+
+      // ✅ Success
+      localStorage.setItem('admin', 'true')
+      setPage('admin')
+
+    } catch (err) {
+      console.error(err)
+      alert("Something went wrong")
     }
 
-    const user = data[0]
-
-    // 3. Debug Logs & Password Comparison
-    console.log("Entered:", password)
-    console.log("DB hash:", user.password)
-    
-    const isMatch = await bcrypt.compare(password, user.password)
-    console.log("Match:", isMatch)
-
-    // 4. Handle Result
-    if (!isMatch) {
-      alert('Invalid login')
-      return
-    }
-
-    // Success
-    localStorage.setItem('admin', 'true')
-    setPage('admin')
+    setLoading(false)
   }
 
   return (
@@ -89,13 +112,12 @@ export default function Login({ setPage }) {
           placeholder="Phone Number"
           value={phone}
           onChange={(e) => setPhone(e.target.value)}
-          style={{ 
-            width: '100%', 
-            padding: '12px', 
-            marginBottom: '15px', 
-            boxSizing: 'border-box', 
-            borderRadius: '5px', 
-            border: '1px solid #ddd' 
+          style={{
+            width: '100%',
+            padding: '12px',
+            marginBottom: '15px',
+            borderRadius: '5px',
+            border: '1px solid #ddd'
           }}
         />
 
@@ -104,18 +126,18 @@ export default function Login({ setPage }) {
           placeholder="Password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          style={{ 
-            width: '100%', 
-            padding: '12px', 
-            marginBottom: '20px', 
-            boxSizing: 'border-box', 
-            borderRadius: '5px', 
-            border: '1px solid #ddd' 
+          style={{
+            width: '100%',
+            padding: '12px',
+            marginBottom: '20px',
+            borderRadius: '5px',
+            border: '1px solid #ddd'
           }}
         />
 
         <button
           onClick={login}
+          disabled={loading}
           style={{
             width: '100%',
             padding: '12px',
@@ -124,11 +146,10 @@ export default function Login({ setPage }) {
             border: 'none',
             borderRadius: '5px',
             fontWeight: 'bold',
-            cursor: 'pointer',
-            fontSize: '16px'
+            cursor: 'pointer'
           }}
         >
-          Login
+          {loading ? "Logging in..." : "Login"}
         </button>
 
         <br /><br />
@@ -140,8 +161,7 @@ export default function Login({ setPage }) {
             border: 'none',
             color: '#888',
             cursor: 'pointer',
-            textDecoration: 'underline',
-            fontSize: '14px'
+            textDecoration: 'underline'
           }}
         >
           Back to Home
