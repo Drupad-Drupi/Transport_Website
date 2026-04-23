@@ -1,14 +1,16 @@
+import { useState } from 'react'
 import Login from './pages/index'
 import Admin from './pages/admin'
 
 function App() {
-  const path = window.location.pathname
+  const [page, setPage] = useState('login')
 
-  if (path === '/admin') {
-    return <Admin />
-  }
-
-  return <Login />
+  return (
+    <>
+      {page === 'login' && <Login setPage={setPage} />}
+      {page === 'admin' && <Admin />}
+    </>
+  )
 }
 
 export default App

@@ -1,24 +1,19 @@
-import { useEffect } from 'react'
-
-export default function Admin() {
-
-  useEffect(() => {
-    const isAdmin = localStorage.getItem('admin')
-
-    if (!isAdmin) {
-      window.location.href = "/"
-    }
-  }, [])
+export default function Admin({ setPage }) {
+  
+  const handleLogout = () => {
+    localStorage.removeItem('admin')
+    setPage('login') // Returns to login view without reloading
+  }
 
   return (
-    <div style={{textAlign:'center', marginTop:'100px'}}>
+    <div style={{ textAlign: 'center', marginTop: '100px' }}>
       <h2>Admin Dashboard</h2>
       <p>Login successful bro 💀🔥</p>
 
-      <button onClick={()=>{
-        localStorage.removeItem('admin')
-        window.location.href = "/"
-      }}>
+      <button 
+        onClick={handleLogout}
+        style={{ marginTop: '20px', cursor: 'pointer' }}
+      >
         Logout
       </button>
     </div>
