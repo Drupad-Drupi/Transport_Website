@@ -1,18 +1,19 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
-import bcrypt from 'bcryptjs' // Added bcrypt import
+import bcrypt from 'bcryptjs'
 
 export default function Login({ setPage }) {
   const [phone, setPhone] = useState('')
   const [password, setPassword] = useState('')
 
   const login = async () => {
+    // 1. Validation
     if (phone.length !== 10) {
       alert("Enter valid phone number")
       return
     }
 
-    // 1. Fetch the user by phone only (we can't query by hashed password directly)
+    // 2. Fetch User from Supabase
     const { data, error } = await supabase
       .from('admins')
       .select('*')
@@ -25,15 +26,20 @@ export default function Login({ setPage }) {
 
     const user = data[0]
 
-    // 2. Compare the entered password with the hashed password from the DB
+    // 3. Debug Logs & Password Comparison
+    console.log("Entered:", password)
+    console.log("DB hash:", user.password)
+    
     const isMatch = await bcrypt.compare(password, user.password)
+    console.log("Match:", isMatch)
 
+    // 4. Handle Result
     if (!isMatch) {
       alert('Invalid login')
       return
     }
 
-    // Success!
+    // Success
     localStorage.setItem('admin', 'true')
     setPage('admin')
   }
@@ -43,7 +49,8 @@ export default function Login({ setPage }) {
       textAlign: 'center',
       padding: '40px',
       background: '#f5f5f5',
-      minHeight: '100vh'
+      minHeight: '100vh',
+      fontFamily: 'sans-serif'
     }}>
 
       {/* LOGO */}
@@ -61,12 +68,13 @@ export default function Login({ setPage }) {
       <h1 style={{
         marginTop: '20px',
         fontSize: '32px',
-        fontWeight: 'bold'
+        fontWeight: 'bold',
+        color: '#222'
       }}>
         SRI GURUPRASAD TRANSPORT
       </h1>
 
-      {/* LOGIN FORM */}
+      {/* LOGIN BOX */}
       <div style={{
         background: 'white',
         padding: '30px',
@@ -81,7 +89,14 @@ export default function Login({ setPage }) {
           placeholder="Phone Number"
           value={phone}
           onChange={(e) => setPhone(e.target.value)}
-          style={{ width: '100%', padding: '12px', marginBottom: '15px', boxSizing: 'border-box', borderRadius: '5px', border: '1px solid #ddd' }}
+          style={{ 
+            width: '100%', 
+            padding: '12px', 
+            marginBottom: '15px', 
+            boxSizing: 'border-box', 
+            borderRadius: '5px', 
+            border: '1px solid #ddd' 
+          }}
         />
 
         <input
@@ -89,7 +104,14 @@ export default function Login({ setPage }) {
           placeholder="Password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          style={{ width: '100%', padding: '12px', marginBottom: '20px', boxSizing: 'border-box', borderRadius: '5px', border: '1px solid #ddd' }}
+          style={{ 
+            width: '100%', 
+            padding: '12px', 
+            marginBottom: '20px', 
+            boxSizing: 'border-box', 
+            borderRadius: '5px', 
+            border: '1px solid #ddd' 
+          }}
         />
 
         <button
@@ -102,7 +124,8 @@ export default function Login({ setPage }) {
             border: 'none',
             borderRadius: '5px',
             fontWeight: 'bold',
-            cursor: 'pointer'
+            cursor: 'pointer',
+            fontSize: '16px'
           }}
         >
           Login
@@ -117,7 +140,8 @@ export default function Login({ setPage }) {
             border: 'none',
             color: '#888',
             cursor: 'pointer',
-            textDecoration: 'underline'
+            textDecoration: 'underline',
+            fontSize: '14px'
           }}
         >
           Back to Home
