@@ -57,7 +57,7 @@ export default function Home({ setPage }) {
         gap: '20px'
       }}>
         
-        {/* ADMIN CARD - UPDATED ROUTE */}
+        {/* ADMIN CARD */}
         <div
           style={{
             ...cardStyle,
@@ -79,7 +79,7 @@ export default function Home({ setPage }) {
           <p style={cardDescStyle}>Access fleet management and reports</p>
         </div>
 
-        {/* ENTRY USER CARD - UPDATED ROUTE & UI */}
+        {/* ENTRY USER CARD */}
         <div
           style={{
             ...cardStyle,
@@ -99,6 +99,28 @@ export default function Home({ setPage }) {
           <span style={iconBgStyle}>📝</span>
           <h2 style={cardTitleStyle}>Entry User Login</h2>
           <p style={cardDescStyle}>Access data entry system</p>
+        </div>
+
+        {/* ACCOUNTANT CARD */}
+        <div
+          style={{
+            ...cardStyle,
+            background: 'linear-gradient(135deg, #007bff 0%, #0056b3 100%)',
+            boxShadow: '0 12px 30px rgba(0, 123, 255, 0.25)',
+          }}
+          onClick={() => setPage('accountantLogin')}
+          onMouseOver={(e) => {
+            e.currentTarget.style.transform = 'translateY(-5px)'
+            e.currentTarget.style.boxShadow = '0 15px 35px rgba(0, 123, 255, 0.35)'
+          }}
+          onMouseOut={(e) => {
+            e.currentTarget.style.transform = 'translateY(0)'
+            e.currentTarget.style.boxShadow = '0 12px 30px rgba(0, 123, 255, 0.25)'
+          }}
+        >
+          <span style={iconBgStyle}>💼</span>
+          <h2 style={cardTitleStyle}>Accountant Login</h2>
+          <p style={cardDescStyle}>Access financial records & reports</p>
         </div>
 
       </div>

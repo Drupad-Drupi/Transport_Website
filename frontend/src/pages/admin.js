@@ -5,8 +5,9 @@ import { entryUserService } from '../services/entryUserService'
 import { driverService } from '../services/driverService'
 import { routeService } from '../services/routeService'
 import { helperService } from '../services/helperService'
-// 1. IMPORT VEHICLE SERVICE
 import { vehicleService } from '../services/vehicleService'
+// 🔥 1. IMPORT ACCOUNTANT SERVICE
+import { accountantService } from '../services/accountantService'
 
 export default function Admin({ setPage }) {
   // --- 1. STATE MANAGEMENT ---
@@ -30,9 +31,14 @@ export default function Admin({ setPage }) {
   const [helperName, setHelperName] = useState('')
   const [helperPhone, setHelperPhone] = useState('')
 
-  // 🔥 2. STATE FOR VEHICLES
   const [vehicles, setVehicles] = useState([])
   const [vehicleNumber, setVehicleNumber] = useState('')
+
+  // 🔥 2. STATE FOR ACCOUNTANTS
+  const [accountants, setAccountants] = useState([])
+  const [accName, setAccName] = useState('')
+  const [accPhone, setAccPhone] = useState('')
+  const [accPassword, setAccPassword] = useState('')
 
   const [selectedCompany, setSelectedCompany] = useState(null)
   const [routes, setRoutes] = useState([])
@@ -42,19 +48,21 @@ export default function Admin({ setPage }) {
   // --- 2. LOAD DATA ---
   const loadData = async () => {
     try {
-      // 👉 Included vehicleService in Promise.all
-      const [coData, userData, driverData, helperData, vehicleData] = await Promise.all([
+      // 👉 Included accountantService in Promise.all
+      const [coData, userData, driverData, helperData, vehicleData, accData] = await Promise.all([
         companyService.getAll(),
         entryUserService.getAll(),
         driverService.getAll(),
         helperService.getAll(),
-        vehicleService.getAll()
+        vehicleService.getAll(),
+        accountantService.getAll()
       ])
       setCompanies(coData)
       setEntryUsers(userData)
       setDrivers(driverData)
       setHelpers(helperData)
       setVehicles(vehicleData)
+      setAccountants(accData)
     } catch (err) {
       alert("Error loading data from server")
     }
@@ -70,33 +78,56 @@ export default function Admin({ setPage }) {
 
   // --- 3. ACTIONS ---
 
-  // ➕ ADD VEHICLE ACTION
+  // 🔥 3. ADD ACCOUNTANT ACTION
+  const handleAddAccountant = async () => {
+    if (!accName || !accPhone || !accPassword) {
+      alert("Fill all fields")
+      return
+    }
+    try {
+      const hashedPassword = await bcrypt.hash(accPassword, 10)
+      await accountantService.create({
+        name: accName,
+        phone: accPhone,
+        password: hashedPassword,
+        is_active: true
+      })
+      alert("Accountant added")
+      setAccName(''); setAccPhone(''); setAccPassword('');
+      loadData()
+    } catch {
+      alert("Error adding accountant")
+    }
+  }
+
+  // 🔥 4. TOGGLE ACCOUNTANT STATUS
+  const handleToggleAccountant = async (id, status) => {
+    try {
+      await accountantService.toggleStatus(id, status)
+      loadData()
+    } catch {
+      alert("Error updating accountant")
+    }
+  }
+
   const handleAddVehicle = async () => {
     if (!vehicleNumber) {
       alert("Enter vehicle number")
       return
     }
     try {
-      await vehicleService.create({
-        vehicle_number: vehicleNumber,
-        is_active: true
-      })
+      await vehicleService.create({ vehicle_number: vehicleNumber, is_active: true })
       alert("Vehicle added")
       setVehicleNumber('')
       loadData()
-    } catch {
-      alert("Error adding vehicle (maybe duplicate)")
-    }
+    } catch { alert("Error adding vehicle") }
   }
 
-  // 🔄 TOGGLE VEHICLE ACTION
   const handleToggleVehicle = async (id, status) => {
     try {
       await vehicleService.toggleStatus(id, status)
       loadData()
-    } catch {
-      alert("Error updating vehicle")
-    }
+    } catch { alert("Error updating vehicle") }
   }
 
   const handleAddHelper = async () => {
@@ -148,10 +179,6 @@ export default function Admin({ setPage }) {
   const handleAddCompany = async () => {
     const nameStr = companyInput.trim()
     if (!nameStr) return
-    if (companies.some(c => c.name.toLowerCase() === nameStr.toLowerCase())) {
-      alert("This company name already exists!")
-      return
-    }
     try {
       await companyService.create(nameStr)
       setCompanyInput('')
@@ -168,7 +195,7 @@ export default function Admin({ setPage }) {
 
   const handleCreateEntryUser = async () => {
     if (!name || !phone || !password) {
-      alert("Fill all fields (Name, Phone, Password)")
+      alert("Fill all fields")
       return
     }
     try {
@@ -237,7 +264,6 @@ export default function Admin({ setPage }) {
 
   return (
     <div style={layoutStyle(isMobile)}>
-      {/* Sidebar */}
       <div style={sidebarStyle(isMobile)}>
         <div style={logoAreaStyle(isMobile)}>
           <div style={{ display: 'flex', alignItems: 'center', flexDirection: isMobile ? 'row' : 'column' }}>
@@ -257,6 +283,8 @@ export default function Admin({ setPage }) {
           <MenuItem id="drivers" label="Drivers" icon="🚛" />
           <MenuItem id="helpers" label="Helpers" icon="👥" />
           <MenuItem id="vehicles" label="Vehicles" icon="🚗" />
+          {/* 🔥 5. SIDEBAR ITEM FOR ACCOUNTANTS */}
+          <MenuItem id="accountants" label="Accountants" icon="💼" />
         </div>
         {!isMobile && <button onClick={logout} style={logoutButtonStyle}>Logout Session</button>}
       </div>
@@ -310,6 +338,46 @@ export default function Admin({ setPage }) {
               </div>
             )}
 
+            {/* 🔥 6. NEW UI TAB FOR ACCOUNTANTS */}
+            {tab === 'accountants' && (
+              <div className="fade-in">
+                <h2 style={{ marginBottom: '20px', color: '#333' }}>Manage Accountants</h2>
+                <div style={{ ...cardStyle, marginBottom: '20px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+                    <input placeholder="Name" value={accName} onChange={e => setAccName(e.target.value)} style={inputStyle} />
+                    <input placeholder="Phone" value={accPhone} onChange={e => setAccPhone(e.target.value)} style={inputStyle} />
+                    <input type="password" placeholder="Password" value={accPassword} onChange={e => setAccPassword(e.target.value)} style={inputStyle} />
+                  </div>
+                  <button onClick={handleAddAccountant} style={buttonStyle}>Add Accountant</button>
+                </div>
+                <div style={{ ...cardStyle, padding: '10px' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                    <thead>
+                      <tr style={{ textAlign: 'left', borderBottom: '2px solid #f0f0f0', color: '#888', fontSize: '13px' }}>
+                        <th style={{ padding: '12px' }}>Name</th>
+                        <th style={{ padding: '12px' }}>Phone</th>
+                        <th style={{ padding: '12px', textAlign: 'right' }}>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {accountants.map(a => (
+                        <tr key={a.id} style={{ borderBottom: '1px solid #f0f0f0' }}>
+                          <td style={{ padding: '12px', fontSize: '14px' }}>{a.name}</td>
+                          <td style={{ padding: '12px', fontSize: '14px' }}>{a.phone}</td>
+                          <td style={{ padding: '12px', textAlign: 'right' }}>
+                            <button onClick={() => handleToggleAccountant(a.id, a.is_active)} style={statusButtonStyle(a.is_active)}>
+                              {a.is_active ? 'Disable' : 'Activate'}
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* ... other existing tabs (entry, companies, drivers, helpers, vehicles) ... */}
             {tab === 'entry' && (
               <div className="fade-in">
                 <h2 style={{ marginBottom: '20px', color: '#333' }}>Manage Entry Users</h2>
@@ -458,7 +526,6 @@ export default function Admin({ setPage }) {
               </div>
             )}
 
-            {/* 🔥 NEW UI FOR VEHICLES TAB */}
             {tab === 'vehicles' && (
               <div className="fade-in">
                 <h2 style={{ marginBottom: '20px', color: '#333' }}>Manage Vehicles</h2>
@@ -509,7 +576,7 @@ export default function Admin({ setPage }) {
   )
 }
 
-// --- Styles ---
+// --- Styles (Existing styles retained) ---
 const layoutStyle = (isMobile) => ({ display: 'flex', flexDirection: isMobile ? 'column' : 'row', height: '100vh', fontFamily: "'Segoe UI', Roboto, sans-serif", background: '#f0f2f5' })
 const sidebarStyle = (isMobile) => ({ width: isMobile ? '100%' : '260px', background: isMobile ? '#fff' : '#1a1a1a', color: isMobile ? '#333' : '#fff', padding: '15px', display: 'flex', flexDirection: 'column', boxShadow: '0 2px 10px rgba(0,0,0,0.1)', zIndex: 10 })
 const logoAreaStyle = (isMobile) => ({ display: 'flex', alignItems: 'center', justifyContent: isMobile ? 'space-between' : 'center', flexDirection: isMobile ? 'row' : 'column', marginBottom: isMobile ? '15px' : '30px' })
