@@ -1,18 +1,22 @@
 import { useState } from 'react'
 import Home from './pages/home'
 import Login from './pages/index'
+import EntryLogin from './pages/entryLogin'
 import Admin from './pages/admin'
+import EntryDashboard from './pages/entryDashboard'
 
-function App() {
+export default function App() {
   const [page, setPage] = useState('home')
 
-  return (
-    <>
-      {page === 'home' && <Home setPage={setPage} />}
-      {page === 'login' && <Login setPage={setPage} />}
-      {page === 'admin' && <Admin setPage={setPage} />}
-    </>
-  )
-}
+  if (page === 'home') return <Home setPage={setPage} />
 
-export default App
+  if (page === 'adminLogin') return <Login setPage={setPage} />
+
+  if (page === 'entryLogin') return <EntryLogin setPage={setPage} />
+
+  if (page === 'admin') return <Admin setPage={setPage} />
+
+  if (page === 'entryDashboard') return <EntryDashboard setPage={setPage} />
+
+  return <Home setPage={setPage} /> // fallback
+}

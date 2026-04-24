@@ -9,38 +9,37 @@ export default function Login({ setPage }) {
 
   const login = async () => {
     if (phone.trim().length !== 10) {
-      alert("Enter valid phone number")
+      alert("Enter valid 10-digit phone number")
       return
     }
 
     setLoading(true)
 
     try {
-      const { data, error } = await supabase
+      // 1️⃣ Check the ADMINS table ONLY
+      const { data: adminData } = await supabase
         .from('admins')
         .select('*')
         .eq('phone', phone.trim())
 
-      if (error || !data || data.length === 0) {
-        alert("Invalid login")
-        setLoading(false)
-        return
+      if (adminData && adminData.length > 0) {
+        const admin = adminData[0]
+        const isMatch = await bcrypt.compare(password, admin.password)
+
+        if (isMatch) {
+          localStorage.setItem('admin', 'true')
+          setPage('admin')
+          setLoading(false)
+          return 
+        }
       }
 
-      const user = data[0]
-      const isMatch = await bcrypt.compare(password, user.password)
-
-      if (!isMatch) {
-        alert("Invalid login")
-        setLoading(false)
-        return
-      }
-
-      localStorage.setItem('admin', 'true')
-      setPage('admin')
+      // If no match found in admins table
+      alert("Invalid phone or password")
 
     } catch (err) {
-      alert("Something went wrong")
+      console.error(err)
+      alert("Something went wrong with the server connection")
     }
 
     setLoading(false)
@@ -60,7 +59,6 @@ export default function Login({ setPage }) {
       boxSizing: 'border-box'
     }}>
 
-      {/* LOGO - Scales with screen size */}
       <img
         src="/logo.png"
         alt="logo"
@@ -72,7 +70,6 @@ export default function Login({ setPage }) {
         }}
       />
 
-      {/* TITLE - Fluid typography */}
       <h1 style={{
         fontSize: 'clamp(1.2rem, 5vw, 2rem)',
         fontWeight: 'bold',
@@ -83,7 +80,6 @@ export default function Login({ setPage }) {
         SRI GURUPRASAD TRANSPORT
       </h1>
 
-      {/* LOGIN BOX - Fluid width for mobile, capped for laptop */}
       <div style={{
         background: 'white',
         padding: 'clamp(20px, 5vw, 40px)',
@@ -94,28 +90,14 @@ export default function Login({ setPage }) {
         boxSizing: 'border-box',
         marginTop: '20px'
       }}>
-        <h3 style={{ 
-          marginBottom: '25px', 
-          color: '#444',
-          fontSize: '1.2rem'
-        }}>Admin Login</h3>
+        <h3 style={{ marginBottom: '25px', color: '#444', fontSize: '1.2rem' }}>Admin Access</h3>
 
         <input
           placeholder="Phone Number"
           type="tel"
           value={phone}
           onChange={(e) => setPhone(e.target.value)}
-          style={{
-            width: '100%',
-            padding: '14px',
-            marginBottom: '15px',
-            borderRadius: '12px',
-            border: '1px solid #eee',
-            background: '#fcfcfc',
-            fontSize: '16px', // Prevents iOS zoom-on-focus
-            boxSizing: 'border-box',
-            outline: 'none'
-          }}
+          style={inputStyle}
         />
 
         <input
@@ -123,34 +105,16 @@ export default function Login({ setPage }) {
           placeholder="Password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          style={{
-            width: '100%',
-            padding: '14px',
-            marginBottom: '25px',
-            borderRadius: '12px',
-            border: '1px solid #eee',
-            background: '#fcfcfc',
-            fontSize: '16px',
-            boxSizing: 'border-box',
-            outline: 'none'
-          }}
+          style={inputStyle}
         />
 
         <button
           onClick={login}
           disabled={loading}
           style={{
-            width: '100%',
-            padding: '14px',
-            background: 'linear-gradient(135deg, #ff4d4d 0%, #cc0000 100%)',
-            color: 'white',
-            border: 'none',
-            borderRadius: '12px',
-            fontWeight: 'bold',
+            ...buttonStyle,
             cursor: loading ? 'not-allowed' : 'pointer',
             opacity: loading ? 0.7 : 1,
-            fontSize: '16px',
-            transition: 'transform 0.2s'
           }}
           onMouseDown={(e) => !loading && (e.currentTarget.style.transform = 'scale(0.98)')}
           onMouseUp={(e) => !loading && (e.currentTarget.style.transform = 'scale(1)')}
@@ -176,8 +140,33 @@ export default function Login({ setPage }) {
       </div>
 
       <footer style={{ marginTop: '40px', color: '#ccc', fontSize: '12px' }}>
-        Secure Admin Access Only
+        Authorized Personnel Only
       </footer>
     </div>
   )
+}
+
+// Internal reusable styles
+const inputStyle = {
+  width: '100%',
+  padding: '14px',
+  marginBottom: '15px',
+  borderRadius: '12px',
+  border: '1px solid #eee',
+  background: '#fcfcfc',
+  fontSize: '16px',
+  boxSizing: 'border-box',
+  outline: 'none'
+}
+
+const buttonStyle = {
+  width: '100%',
+  padding: '14px',
+  background: 'linear-gradient(135deg, #ff4d4d 0%, #cc0000 100%)',
+  color: 'white',
+  border: 'none',
+  borderRadius: '12px',
+  fontWeight: 'bold',
+  fontSize: '16px',
+  transition: 'transform 0.2s'
 }
