@@ -2,14 +2,17 @@ import { useState, useEffect } from 'react'
 import bcrypt from 'bcryptjs'
 import { companyService } from '../services/companyService'
 import { entryUserService } from '../services/entryUserService'
-import { driverService } from '../services/driverService' 
+import { driverService } from '../services/driverService'
 import { routeService } from '../services/routeService'
+import { helperService } from '../services/helperService'
+// 1. IMPORT VEHICLE SERVICE
+import { vehicleService } from '../services/vehicleService'
 
 export default function Admin({ setPage }) {
   // --- 1. STATE MANAGEMENT ---
   const [tab, setTab] = useState('dashboard')
   const [isMobile, setIsMobile] = useState(false)
-  
+
   const [companies, setCompanies] = useState([])
   const [companyInput, setCompanyInput] = useState('')
 
@@ -23,6 +26,14 @@ export default function Admin({ setPage }) {
   const [driverPhone, setDriverPhone] = useState('')
   const [license, setLicense] = useState('')
 
+  const [helpers, setHelpers] = useState([])
+  const [helperName, setHelperName] = useState('')
+  const [helperPhone, setHelperPhone] = useState('')
+
+  // 🔥 2. STATE FOR VEHICLES
+  const [vehicles, setVehicles] = useState([])
+  const [vehicleNumber, setVehicleNumber] = useState('')
+
   const [selectedCompany, setSelectedCompany] = useState(null)
   const [routes, setRoutes] = useState([])
   const [fromLoc, setFromLoc] = useState('')
@@ -31,14 +42,19 @@ export default function Admin({ setPage }) {
   // --- 2. LOAD DATA ---
   const loadData = async () => {
     try {
-      const [coData, userData, driverData] = await Promise.all([
+      // 👉 Included vehicleService in Promise.all
+      const [coData, userData, driverData, helperData, vehicleData] = await Promise.all([
         companyService.getAll(),
         entryUserService.getAll(),
-        driverService.getAll()
+        driverService.getAll(),
+        helperService.getAll(),
+        vehicleService.getAll()
       ])
       setCompanies(coData)
       setEntryUsers(userData)
       setDrivers(driverData)
+      setHelpers(helperData)
+      setVehicles(vehicleData)
     } catch (err) {
       alert("Error loading data from server")
     }
@@ -54,14 +70,61 @@ export default function Admin({ setPage }) {
 
   // --- 3. ACTIONS ---
 
+  // ➕ ADD VEHICLE ACTION
+  const handleAddVehicle = async () => {
+    if (!vehicleNumber) {
+      alert("Enter vehicle number")
+      return
+    }
+    try {
+      await vehicleService.create({
+        vehicle_number: vehicleNumber,
+        is_active: true
+      })
+      alert("Vehicle added")
+      setVehicleNumber('')
+      loadData()
+    } catch {
+      alert("Error adding vehicle (maybe duplicate)")
+    }
+  }
+
+  // 🔄 TOGGLE VEHICLE ACTION
+  const handleToggleVehicle = async (id, status) => {
+    try {
+      await vehicleService.toggleStatus(id, status)
+      loadData()
+    } catch {
+      alert("Error updating vehicle")
+    }
+  }
+
+  const handleAddHelper = async () => {
+    if (!helperName || !helperPhone) {
+      alert("Fill all fields")
+      return
+    }
+    try {
+      await helperService.create({ name: helperName, phone: helperPhone, is_active: true })
+      alert("Helper added")
+      setHelperName(''); setHelperPhone('');
+      loadData()
+    } catch { alert("Error adding helper") }
+  }
+
+  const handleToggleHelper = async (id, status) => {
+    try {
+      await helperService.toggleStatus(id, status)
+      loadData()
+    } catch { alert("Error updating helper") }
+  }
+
   const openRoutes = async (company) => {
     try {
       setSelectedCompany(company)
       const data = await routeService.getByCompany(company.id)
       setRoutes(data || [])
-    } catch (err) {
-      alert("Error fetching routes")
-    }
+    } catch (err) { alert("Error fetching routes") }
   }
 
   const handleAddRoute = async () => {
@@ -69,22 +132,17 @@ export default function Admin({ setPage }) {
       alert("Enter both From and To locations")
       return
     }
-    
     const autoRouteName = `Route ${routes.length + 1}`
-
     try {
       await routeService.create({
         company_id: selectedCompany.id,
-        name: autoRouteName,        // ✅ FIXED: Changed from route_name
+        name: autoRouteName,
         from_location: fromLoc,
         to_location: toLoc
       })
-      setFromLoc('')
-      setToLoc('')
+      setFromLoc(''); setToLoc('');
       openRoutes(selectedCompany)
-    } catch (err) {
-      alert("Error adding route")
-    }
+    } catch (err) { alert("Error adding route") }
   }
 
   const handleAddCompany = async () => {
@@ -198,27 +256,23 @@ export default function Admin({ setPage }) {
           <MenuItem id="companies" label="Cos" icon="🏢" />
           <MenuItem id="drivers" label="Drivers" icon="🚛" />
           <MenuItem id="helpers" label="Helpers" icon="👥" />
+          <MenuItem id="vehicles" label="Vehicles" icon="🚗" />
         </div>
         {!isMobile && <button onClick={logout} style={logoutButtonStyle}>Logout Session</button>}
       </div>
 
       <div style={contentAreaStyle(isMobile)}>
-        
-        {/* ROUTES SUB-VIEW */}
         {selectedCompany ? (
           <div className="fade-in">
             <button onClick={() => setSelectedCompany(null)} style={{ marginBottom: '15px', border: 'none', background: '#ddd', padding: '8px 15px', borderRadius: '8px', cursor: 'pointer' }}>
               ← Back to Companies
             </button>
             <h2>Routes: {selectedCompany.name}</h2>
-            <p style={{ color: '#666', marginBottom: '15px' }}>Next: <b>Route {routes.length + 1}</b></p>
-            
             <div style={{ ...cardStyle, marginBottom: '20px', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
               <input placeholder="From Location" value={fromLoc} onChange={e => setFromLoc(e.target.value)} style={inputStyle} />
               <input placeholder="To Location" value={toLoc} onChange={e => setToLoc(e.target.value)} style={inputStyle} />
               <button onClick={handleAddRoute} style={{ ...buttonStyle, background: '#28a745' }}>Add Route</button>
             </div>
-
             <div style={cardStyle}>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead>
@@ -357,6 +411,83 @@ export default function Admin({ setPage }) {
                           <td style={{ padding: '12px', textAlign: 'right' }}>
                             <button onClick={() => handleToggleDriver(d.id, d.is_active)} style={statusButtonStyle(d.is_active)}>
                               {d.is_active ? 'Disable' : 'Activate'}
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {tab === 'helpers' && (
+              <div className="fade-in">
+                <h2 style={{ marginBottom: '20px', color: '#333' }}>Manage Helpers</h2>
+                <div style={{ ...cardStyle, marginBottom: '20px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+                    <input placeholder="Name" value={helperName} onChange={e => setHelperName(e.target.value)} style={inputStyle} />
+                    <input placeholder="Phone" value={helperPhone} onChange={e => setHelperPhone(e.target.value)} style={inputStyle} />
+                  </div>
+                  <button onClick={handleAddHelper} style={buttonStyle}>Add Helper</button>
+                </div>
+                <div style={{ ...cardStyle, padding: '10px' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                    <thead>
+                      <tr style={{ textAlign: 'left', borderBottom: '2px solid #f0f0f0', color: '#888', fontSize: '13px' }}>
+                        <th style={{ padding: '12px' }}>Name</th>
+                        <th style={{ padding: '12px' }}>Phone</th>
+                        <th style={{ padding: '12px', textAlign: 'right' }}>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {helpers.map(h => (
+                        <tr key={h.id} style={{ borderBottom: '1px solid #f0f0f0' }}>
+                          <td style={{ padding: '12px', fontSize: '14px' }}>{h.name}</td>
+                          <td style={{ padding: '12px', fontSize: '14px' }}>{h.phone}</td>
+                          <td style={{ padding: '12px', textAlign: 'right' }}>
+                            <button onClick={() => handleToggleHelper(h.id, h.is_active)} style={statusButtonStyle(h.is_active)}>
+                              {h.is_active ? 'Disable' : 'Activate'}
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* 🔥 NEW UI FOR VEHICLES TAB */}
+            {tab === 'vehicles' && (
+              <div className="fade-in">
+                <h2 style={{ marginBottom: '20px', color: '#333' }}>Manage Vehicles</h2>
+                <div style={{ ...cardStyle, marginBottom: '20px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+                    <input
+                      placeholder="Vehicle Number (e.g. KA01AB1234)"
+                      value={vehicleNumber}
+                      onChange={e => setVehicleNumber(e.target.value)}
+                      style={inputStyle}
+                    />
+                  </div>
+                  <button onClick={handleAddVehicle} style={buttonStyle}>Add Vehicle</button>
+                </div>
+                <div style={{ ...cardStyle, padding: '10px' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                    <thead>
+                      <tr style={{ textAlign: 'left', borderBottom: '2px solid #f0f0f0', color: '#888', fontSize: '13px' }}>
+                        <th style={{ padding: '12px' }}>Vehicle Number</th>
+                        <th style={{ padding: '12px', textAlign: 'right' }}>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {vehicles.map(v => (
+                        <tr key={v.id} style={{ borderBottom: '1px solid #f0f0f0' }}>
+                          <td style={{ padding: '12px', fontSize: '14px', fontWeight: 'bold' }}>{v.vehicle_number}</td>
+                          <td style={{ padding: '12px', textAlign: 'right' }}>
+                            <button onClick={() => handleToggleVehicle(v.id, v.is_active)} style={statusButtonStyle(v.is_active)}>
+                              {v.is_active ? 'Disable' : 'Activate'}
                             </button>
                           </td>
                         </tr>
