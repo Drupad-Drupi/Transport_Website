@@ -71,6 +71,7 @@ export default function DriverReport({
               <th style={thStyle}>Date</th>
               <th style={thStyle}>Company</th>
               <th style={thStyle}>Vehicle</th>
+              <th style={thStyle}>Tons</th> {/* ✅ ADDED COLUMN */}
               <th style={thStyle}>Amount</th>
             </tr>
           </thead>
@@ -83,12 +84,13 @@ export default function DriverReport({
                   <td style={tdStyle}>{new Date(h.date).toLocaleDateString()}</td>
                   <td style={tdStyle}>{nameMaps.companies[h.company_id] || 'Unknown'}</td>
                   <td style={tdStyle}>{nameMaps.vehicles[h.vehicle_id] || 'Unknown'}</td>
+                  <td style={tdStyle}>{h.tons || 0}</td> {/* ✅ ADDED ROW DATA */}
                   <td style={tdStyle}>₹{h.amount}</td>
                 </tr>
               ))
             ) : (
               <tr>
-                <td colSpan="6" style={{ ...tdStyle, textAlign: 'center', color: '#888' }}>
+                <td colSpan="7" style={{ ...tdStyle, textAlign: 'center', color: '#888' }}>
                   No transactions found for this selection.
                 </td>
               </tr>

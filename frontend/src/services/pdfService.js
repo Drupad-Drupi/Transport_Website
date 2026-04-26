@@ -2,7 +2,7 @@ import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
 
 /**
- * Generates the Full Driver Report PDF
+ * Generates the Full Driver Report PDF (Includes Summary & History)
  */
 export const downloadDriverFullPDF = (fromDate, toDate, driverData, driverHistory, nameMaps) => {
   const doc = new jsPDF()
@@ -27,13 +27,14 @@ export const downloadDriverFullPDF = (fromDate, toDate, driverData, driverHistor
 
   autoTable(doc, {
     startY: currentY + 5,
-    head: [['Driver', 'Type', 'Date', 'Company', 'Vehicle', 'Amount']],
+    head: [['Driver', 'Type', 'Date', 'Company', 'Vehicle', 'Tons', 'Amount']], 
     body: driverHistory.map(h => [
       nameMaps.drivers[h.driver_id] || 'Unknown',
       h.type,
       new Date(h.date).toLocaleDateString(),
       nameMaps.companies[h.company_id] || 'Unknown',
       nameMaps.vehicles[h.vehicle_id] || 'Unknown',
+      h.tons || 0,
       `Rs. ${h.amount}`
     ])
   })
@@ -42,32 +43,28 @@ export const downloadDriverFullPDF = (fromDate, toDate, driverData, driverHistor
 }
 
 /**
- * Generates a specific Selected Driver Report PDF
+ * Generates PDF for a specific selected driver
  */
-export const downloadSelectedDriverPDF = (selectedDriver, fromDate, toDate, driverHistory, nameMaps) => {
+export const downloadSelectedDriverPDF = (driverId, fromDate, toDate, driverHistory, nameMaps) => {
   const doc = new jsPDF()
-  const driverName = nameMaps.drivers[selectedDriver] || 'Unknown'
-  
-  const filtered = driverHistory.filter(h => String(h.driver_id) === String(selectedDriver))
-  const total = filtered.reduce((sum, h) => sum + Number(h.amount || 0), 0)
+  const driverName = nameMaps.drivers[driverId] || 'Unknown'
+  const history = driverHistory.filter(h => h.driver_id === driverId)
 
   doc.setFontSize(18)
-  doc.text(`Driver Report: ${driverName}`, 14, 20)
+  doc.text(`Driver Report - ${driverName}`, 14, 20)
 
   doc.setFontSize(10)
-  doc.text(`Period: ${fromDate || 'N/A'} to ${toDate || 'N/A'}`, 14, 28)
-
-  doc.setFontSize(12)
-  doc.text(`Total Earnings: Rs. ${total}`, 14, 38)
+  doc.text(`Period: ${fromDate} to ${toDate}`, 14, 28)
 
   autoTable(doc, {
-    startY: 45,
-    head: [['Type', 'Date', 'Company', 'Vehicle', 'Amount']],
-    body: filtered.map(h => [
+    startY: 35,
+    head: [['Type', 'Date', 'Company', 'Vehicle', 'Tons', 'Amount']],
+    body: history.map(h => [
       h.type,
       new Date(h.date).toLocaleDateString(),
       nameMaps.companies[h.company_id] || 'Unknown',
       nameMaps.vehicles[h.vehicle_id] || 'Unknown',
+      h.tons || 0,
       `Rs. ${h.amount}`
     ])
   })
@@ -76,7 +73,7 @@ export const downloadSelectedDriverPDF = (selectedDriver, fromDate, toDate, driv
 }
 
 /**
- * ✅ STEP 1: Generates the Full Helper Report PDF (Updated with Driver and Tons)
+ * Helper Reports
  */
 export const downloadHelperFullPDF = (fromDate, toDate, helperData, helperHistory, nameMaps) => {
   const doc = new jsPDF()
@@ -84,66 +81,36 @@ export const downloadHelperFullPDF = (fromDate, toDate, helperData, helperHistor
   doc.text("Helper Full Report", 14, 20)
 
   doc.setFontSize(10)
-  doc.text(`Period: ${fromDate || 'N/A'} to ${toDate || 'N/A'}`, 14, 28)
-
-  doc.setFontSize(12)
-  doc.text("Helper Payment Summary", 14, 38)
+  doc.text(`Period: ${fromDate} to ${toDate}`, 14, 28)
 
   autoTable(doc, {
-    startY: 42,
+    startY: 35,
     head: [['Helper Name', 'Total (Rs)']],
     body: helperData.map(h => [h.name, h.amount])
-  })
-
-  let currentY = doc.lastAutoTable.finalY + 10
-  doc.setFontSize(12)
-  doc.text("Helper Transaction History", 14, currentY)
-
-  autoTable(doc, {
-    startY: currentY + 5,
-    head: [['Helper', 'Driver', 'Date', 'Company', 'Vehicle', 'Tons', 'Amount']], // ✅ Updated Head
-    body: helperHistory.map(h => [
-      nameMaps.helpers[h.helper_id] || 'Unknown',
-      nameMaps.drivers[h.driver_id] || 'Unknown',   // ✅ Added Driver
-      new Date(h.date).toLocaleDateString(),
-      nameMaps.companies[h.company_id] || 'Unknown',
-      nameMaps.vehicles[h.vehicle_id] || 'Unknown',
-      h.tons || 0,                                  // ✅ Added Tons
-      `Rs. ${h.amount}`
-    ])
   })
 
   doc.save("Helper_Full_Report.pdf")
 }
 
-/**
- * ✅ STEP 2: Generates Selected Helper Report PDF (Updated with Driver and Tons)
- */
-export const downloadSelectedHelperPDF = (selectedHelper, fromDate, toDate, helperHistory, nameMaps) => {
+export const downloadSelectedHelperPDF = (helperId, fromDate, toDate, helperHistory, nameMaps) => {
   const doc = new jsPDF()
-  const helperName = nameMaps.helpers[selectedHelper] || 'Unknown'
-  
-  const filtered = helperHistory.filter(h => String(h.helper_id) === String(selectedHelper))
-  const total = filtered.reduce((sum, h) => sum + Number(h.amount || 0), 0)
+  const helperName = nameMaps.helpers[helperId] || 'Unknown'
+  const history = helperHistory.filter(h => h.helper_id === helperId)
 
   doc.setFontSize(18)
-  doc.text(`Helper Report: ${helperName}`, 14, 20)
+  doc.text(`Helper Report - ${helperName}`, 14, 20)
 
   doc.setFontSize(10)
-  doc.text(`Period: ${fromDate || 'N/A'} to ${toDate || 'N/A'}`, 14, 28)
-
-  doc.setFontSize(12)
-  doc.text(`Total Earnings: Rs. ${total}`, 14, 38)
+  doc.text(`Period: ${fromDate} to ${toDate}`, 14, 28)
 
   autoTable(doc, {
-    startY: 45,
-    head: [['Driver', 'Date', 'Company', 'Vehicle', 'Tons', 'Amount']], // ✅ Updated Head
-    body: filtered.map(h => [
-      nameMaps.drivers[h.driver_id] || 'Unknown',   // ✅ Added Driver
+    startY: 35,
+    head: [['Date', 'Company', 'Vehicle', 'Tons', 'Amount']],
+    body: history.map(h => [
       new Date(h.date).toLocaleDateString(),
       nameMaps.companies[h.company_id] || 'Unknown',
       nameMaps.vehicles[h.vehicle_id] || 'Unknown',
-      h.tons || 0,                                  // ✅ Added Tons
+      h.tons || 0,
       `Rs. ${h.amount}`
     ])
   })
@@ -151,23 +118,72 @@ export const downloadSelectedHelperPDF = (selectedHelper, fromDate, toDate, help
   doc.save(`Helper_Report_${helperName}.pdf`)
 }
 
-// ✅ UPDATED: FULL VEHICLE PDF (Added Company)
-export const downloadVehicleFullPDF = (fromDate, toDate, vehicleTrips) => {
+/**
+ * Company Reports
+ */
+export const downloadCompanyFullPDF = (fromDate, toDate, companyLoads) => {
   const doc = new jsPDF()
-
   doc.setFontSize(18)
-  doc.text("Vehicle Full Summary Report", 14, 20)
-
+  doc.text("Company Load Summary Report", 14, 20)
   doc.setFontSize(10)
   doc.text(`Period: ${fromDate || 'N/A'} to ${toDate || 'N/A'}`, 14, 28)
 
   autoTable(doc, {
     startY: 35,
-    head: [['Vehicle', 'Company', 'Trips', 'Tons']],
+    head: [['Company Name', 'Vehicle', 'Date', 'Tons']],
+    body: companyLoads.map(c => [
+      c.company_name,
+      c.vehicle_name,
+      new Date(c.date).toLocaleDateString(),
+      c.tons
+    ])
+  })
+
+  doc.save(`Company_Full_Report.pdf`)
+}
+
+export const downloadSelectedCompanyPDF = (company, fromDate, toDate, companyLoads) => {
+  const doc = new jsPDF()
+  const tableData = companyLoads
+    .filter(c => c.company_name === company)
+    .map(c => [
+      c.company_name,
+      c.vehicle_name,
+      new Date(c.date).toLocaleDateString(),
+      c.tons
+    ])
+
+  doc.setFontSize(18)
+  doc.text(`Company Report - ${company}`, 14, 20)
+  doc.setFontSize(10)
+  doc.text(`Period: ${fromDate} to ${toDate}`, 14, 28)
+
+  autoTable(doc, {
+    startY: 35,
+    head: [['Company', 'Vehicle', 'Date', 'Tons']],
+    body: tableData
+  })
+
+  doc.save(`${company}_Report.pdf`)
+}
+
+/**
+ * Full Vehicle PDF
+ */
+export const downloadVehicleFullPDF = (fromDate, toDate, vehicleTrips) => {
+  const doc = new jsPDF()
+  doc.setFontSize(18)
+  doc.text("Vehicle Full Detailed Report", 14, 20)
+  doc.setFontSize(10)
+  doc.text(`Period: ${fromDate || 'N/A'} to ${toDate || 'N/A'}`, 14, 28)
+
+  autoTable(doc, {
+    startY: 35,
+    head: [['Vehicle', 'Company', 'Date', 'Tons']],
     body: vehicleTrips.map(v => [
-      v.name, 
+      v.vehicle, 
       v.company, 
-      v.trips, 
+      new Date(v.date).toLocaleDateString(),
       v.tons
     ])
   })
@@ -175,30 +191,89 @@ export const downloadVehicleFullPDF = (fromDate, toDate, vehicleTrips) => {
   doc.save("Vehicle_Full_Report.pdf")
 }
 
-// ✅ UPDATED: SELECTED VEHICLE PDF (Added Company)
+/**
+ * Selected Vehicle PDF
+ */
 export const downloadSelectedVehiclePDF = (selectedVehicle, fromDate, toDate, vehicleTrips) => {
   const doc = new jsPDF()
-  
-  const filtered = vehicleTrips.filter(v => v.name === selectedVehicle)
+  const filtered = vehicleTrips.filter(v => v.vehicle === selectedVehicle)
   
   if (filtered.length === 0) return
 
   doc.setFontSize(18)
   doc.text(`Vehicle Report - ${selectedVehicle}`, 14, 20)
-
   doc.setFontSize(10)
-  doc.text(`Period: ${fromDate || 'N/A'} to ${toDate || 'N/A'}`, 14, 28)
+  doc.text(`Period: ${fromDate} to ${toDate}`, 14, 28)
 
   autoTable(doc, {
-    startY: 40,
-    head: [['Vehicle', 'Company', 'Trips', 'Tons']],
+    startY: 35,
+    head: [['Vehicle', 'Company', 'Date', 'Tons']],
     body: filtered.map(v => [
-      v.name, 
-      v.company, 
-      v.trips, 
+      v.vehicle,
+      v.company,
+      new Date(v.date).toLocaleDateString(),
       v.tons
     ])
   })
 
-  doc.save(`Vehicle_${selectedVehicle}.pdf`)
+  doc.save(`Vehicle_Report_${selectedVehicle}.pdf`)
+}
+
+/**
+ * Diesel Reports
+ */
+export const downloadDieselFullPDF = (fromDate, toDate, dieselData) => {
+  const doc = new jsPDF()
+
+  // Calculate Grand Totals
+  const totalLiters = dieselData.reduce((acc, curr) => acc + (Number(curr.total_liters) || 0), 0)
+  const totalAmount = dieselData.reduce((acc, curr) => acc + (Number(curr.total_amount) || 0), 0)
+  const totalDef = dieselData.reduce((acc, curr) => acc + (Number(curr.total_def) || 0), 0)
+
+  doc.setFontSize(18)
+  doc.text("Diesel Summary Report", 14, 20)
+
+  doc.setFontSize(10)
+  doc.text(`Period: ${fromDate} to ${toDate}`, 14, 28)
+
+  // Added Summary Section
+  doc.setFontSize(11)
+  doc.text(`Total Liters: ${totalLiters.toFixed(2)}`, 14, 38)
+  doc.text(`Total Amount: Rs. ${totalAmount.toFixed(2)}`, 14, 45)
+  doc.text(`DEF Used: ${totalDef} Times`, 14, 52)
+
+  autoTable(doc, {
+    startY: 60, // Adjusted startY to make room for the summary text
+    head: [['Vehicle', 'Liters', 'Amount', 'DEF Used']],
+    body: dieselData.map(d => [
+      d.vehicle_name,
+      d.total_liters,
+      `Rs. ${d.total_amount}`,
+      d.total_def
+    ])
+  })
+
+  doc.save("Diesel_Full_Report.pdf")
+}
+
+export const downloadSelectedDieselPDF = (vehicle, fromDate, toDate, dieselData) => {
+  const doc = new jsPDF()
+
+  const filtered = dieselData.filter(d => d.vehicle_name === vehicle)
+  if (filtered.length === 0) return
+
+  const d = filtered[0]
+
+  doc.setFontSize(18)
+  doc.text(`Diesel Report - ${vehicle}`, 14, 20)
+
+  doc.setFontSize(10)
+  doc.text(`Period: ${fromDate} to ${toDate}`, 14, 28)
+
+  doc.setFontSize(12)
+  doc.text(`Total Liters: ${d.total_liters}`, 14, 38)
+  doc.text(`Total Amount: Rs. ${d.total_amount}`, 14, 45)
+  doc.text(`DEF Used: ${d.total_def} Times`, 14, 52)
+
+  doc.save(`Diesel_${vehicle}.pdf`)
 }

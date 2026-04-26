@@ -7,25 +7,22 @@ export default function LoadingForm({ companies, drivers, vehicles, color, icon 
   const [selectedDriver, setSelectedDriver] = useState('')
   const [selectedVehicle, setSelectedVehicle] = useState('')
   const [money, setMoney] = useState('')
+  const [tons, setTons] = useState('') 
   const [routes, setRoutes] = useState([])
 
   const handleCompanyChange = async (id) => {
     setSelectedCompany(id)
     setSelectedRoute('')
     if(!id) { setRoutes([]); return; }
-    // Fetch routes for the selected company
     const { data } = await supabase.from('routes').select('*').eq('company_id', id)
     setRoutes(data || [])
   }
 
   const handleSubmit = async () => {
-    if (!selectedCompany || !selectedRoute || !selectedDriver || !selectedVehicle || !money) {
+    if (!selectedCompany || !selectedRoute || !selectedDriver || !selectedVehicle || !money || !tons) {
       alert("Please fill all fields")
       return
     }
-
-    // Find the full route object from our list to get the From/To values
-    const routeObj = routes.find(r => r.id === selectedRoute)
 
     const { error } = await supabase.from('loading_entries').insert([{
       company_id: selectedCompany,
@@ -33,9 +30,8 @@ export default function LoadingForm({ companies, drivers, vehicles, color, icon 
       driver_id: selectedDriver,
       vehicle_id: selectedVehicle,
       driver_amount: money,
-      // Automatically pulling from the selected route object
-      from_location: routeObj?.from_location || '', 
-      to_location: routeObj?.to_location || ''
+      tons: Number(tons),
+      status: 'pending' // 🔥 Set default status
     }])
 
     if (error) {
@@ -43,7 +39,7 @@ export default function LoadingForm({ companies, drivers, vehicles, color, icon 
     } else {
       alert(`Loading entry saved 🔥`)
       setSelectedCompany(''); setSelectedRoute(''); setSelectedDriver('');
-      setSelectedVehicle(''); setMoney(''); setRoutes([])
+      setSelectedVehicle(''); setMoney(''); setTons(''); setRoutes([])
     }
   }
 
@@ -65,17 +61,10 @@ export default function LoadingForm({ companies, drivers, vehicles, color, icon 
 
         <div style={inputGroup}>
           <label style={labelStyle}>Select Route (From - To)</label>
-          <select 
-            style={fieldStyle} 
-            value={selectedRoute} 
-            disabled={!selectedCompany} 
-            onChange={e => setSelectedRoute(e.target.value)}
-          >
+          <select style={fieldStyle} value={selectedRoute} disabled={!selectedCompany} onChange={e => setSelectedRoute(e.target.value)}>
             <option value="">{selectedCompany ? "Select Route" : "Select Company First"}</option>
             {routes.map(r => (
-              <option key={r.id} value={r.id}>
-                {r.name} ({r.from_location} → {r.to_location})
-              </option>
+              <option key={r.id} value={r.id}>{r.name} ({r.from_location} → {r.to_location})</option>
             ))}
           </select>
         </div>
@@ -97,17 +86,15 @@ export default function LoadingForm({ companies, drivers, vehicles, color, icon 
         </div>
 
         <div style={inputGroup}>
+          <label style={labelStyle}>Tons</label>
+          <input type="number" value={tons} onChange={e => setTons(e.target.value)} style={fieldStyle} placeholder="Enter tons" />
+        </div>
+
+        <div style={inputGroup}>
           <label style={labelStyle}>Driver Amount</label>
-          <input 
-            type="number" 
-            style={fieldStyle} 
-            value={money} 
-            onChange={e => setMoney(e.target.value)} 
-            placeholder="Enter amount" 
-          />
+          <input type="number" style={fieldStyle} value={money} onChange={e => setMoney(e.target.value)} placeholder="Enter amount" />
         </div>
       </div>
-
       <button style={submitButtonStyle} onClick={handleSubmit}>Save Loading Record</button>
     </div>
   )

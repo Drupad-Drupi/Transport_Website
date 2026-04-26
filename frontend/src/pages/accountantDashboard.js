@@ -1,14 +1,18 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 
-// ✅ Import PDF Services
+// ✅ UPDATED IMPORTS
 import { 
   downloadDriverFullPDF, 
   downloadSelectedDriverPDF, 
   downloadHelperFullPDF, 
   downloadSelectedHelperPDF,
   downloadVehicleFullPDF,
-  downloadSelectedVehiclePDF 
+  downloadSelectedVehiclePDF,
+  downloadCompanyFullPDF,
+  downloadSelectedCompanyPDF,
+  downloadDieselFullPDF,        
+  downloadSelectedDieselPDF     
 } from '../services/pdfService'
 
 // Import sub-components
@@ -30,6 +34,7 @@ export default function AccountantDashboard({ setPage }) {
   const [driverData, setDriverData] = useState([])
   const [helperData, setHelperData] = useState([])
   const [dieselData, setDieselData] = useState([])
+  const [dieselSummary, setDieselSummary] = useState({ total_liters: 0, total_amount: 0, total_def: 0 })
   const [vehicleTrips, setVehicleTrips] = useState([])
   const [companyLoads, setCompanyLoads] = useState([])
   const [driverHistory, setDriverHistory] = useState([])
@@ -40,6 +45,7 @@ export default function AccountantDashboard({ setPage }) {
   const [selectedDriver, setSelectedDriver] = useState('')
   const [selectedHelper, setSelectedHelper] = useState('')
   const [selectedVehicle, setSelectedVehicle] = useState('')
+  const [selectedCompany, setSelectedCompany] = useState('') 
 
   useEffect(() => {
     const checkSize = () => setIsMobile(window.innerWidth < 768)
@@ -63,13 +69,11 @@ export default function AccountantDashboard({ setPage }) {
       alert("Please select both From and To dates")
       return
     }
-
     setLoading(true)
     try {
       const start = `${fromDate}T00:00:00Z`
       const end = `${toDate}T23:59:59Z`
 
-      // 1. Fetch Reference Data
       const [driversRes, helpersRes, vehiclesRes, companiesRes] = await Promise.all([
         supabase.from('drivers').select('id, name'),
         supabase.from('helpers').select('id, name'),
@@ -81,10 +85,8 @@ export default function AccountantDashboard({ setPage }) {
       const hMap = {}; helpersRes.data?.forEach(h => hMap[h.id] = h.name)
       const vMap = {}; vehiclesRes.data?.forEach(v => vMap[v.id] = v.vehicle_number)
       const cMap = {}; companiesRes.data?.forEach(c => cMap[c.id] = c.name)
-      
       setNameMaps({ drivers: dMap, helpers: hMap, vehicles: vMap, companies: cMap })
 
-      // 2. Fetch Transactional Data
       const [loadingEntries, unloadingEntries, dieselEntries] = await Promise.all([
         supabase.from('loading_entries').select('*').gte('created_at', start).lte('created_at', end),
         supabase.from('unloading_entries').select('*').gte('created_at', start).lte('created_at', end),
@@ -95,7 +97,6 @@ export default function AccountantDashboard({ setPage }) {
       const uData = unloadingEntries.data || []
       const dieselRaw = dieselEntries.data || []
 
-      // 3. Process Driver & Helper Data
       const driverTotals = {}
       const helperTotals = {}
       const dHistory = []
@@ -109,18 +110,10 @@ export default function AccountantDashboard({ setPage }) {
       uData.forEach(r => {
         if (r.driver_id) driverTotals[r.driver_id] = (driverTotals[r.driver_id] || 0) + Number(r.driver_amount || 0)
         dHistory.push({ driver_id: r.driver_id, type: 'Unloading', date: r.created_at, amount: r.driver_amount, vehicle_id: r.vehicle_id, company_id: r.company_id })
-        
         if (r.helpers) {
           r.helpers.forEach(h => {
             helperTotals[h.helper_id] = (helperTotals[h.helper_id] || 0) + Number(h.amount || 0)
-            hHistory.push({
-              helper_id: h.helper_id,
-              amount: h.amount,
-              date: r.created_at,
-              vehicle_id: r.vehicle_id,
-              company_id: r.company_id,
-              driver_id: r.driver_id   // ✅ ADDED THIS LINE
-            })
+            hHistory.push({ helper_id: h.helper_id, amount: h.amount, date: r.created_at, vehicle_id: r.vehicle_id, company_id: r.company_id, driver_id: r.driver_id })
           })
         }
       })
@@ -129,150 +122,317 @@ export default function AccountantDashboard({ setPage }) {
       setHelperHistory(hHistory)
       setDriverData(Object.entries(driverTotals).map(([id, amount]) => ({ name: dMap[id] || 'Unknown', amount })))
       setHelperData(Object.entries(helperTotals).map(([id, amount]) => ({ name: hMap[id] || 'Unknown', amount })))
-      setDieselData(dieselRaw.map(d => ({ ...d, vehicle_name: vMap[d.vehicle_id] || 'Unknown' })))
-
-      // ✅ Process Vehicle Logic (Vehicle + Company Grouping)
-      const vehMap = {}
-
-      lData.forEach(t => {
-        const key = `${t.vehicle_id}_${t.company_id}`
-        if (!vehMap[key]) vehMap[key] = { trips: 0, tons: 0 }
-        vehMap[key].trips += 1
-      })
-
-      uData.forEach(t => {
-        const key = `${t.vehicle_id}_${t.company_id}`
-        if (!vehMap[key]) vehMap[key] = { trips: 0, tons: 0 }
-        vehMap[key].tons += Number(t.tons || 0)
-      })
-
-      setVehicleTrips(Object.entries(vehMap).map(([key, data]) => {
-        const [vehicle_id, company_id] = key.split('_')
-        return {
-          name: vMap[vehicle_id] || 'Unknown',
-          company: cMap[company_id] || 'Unknown',
-          trips: data.trips,
-          tons: data.tons
+      
+      const dieselMap = {}
+      dieselRaw.forEach(d => {
+        const vehicle = vMap[d.vehicle_id] || 'Unknown'
+        if (!dieselMap[vehicle]) {
+          dieselMap[vehicle] = { vehicle_name: vehicle, total_liters: 0, total_amount: 0, total_def: 0 }
         }
-      }))
+        dieselMap[vehicle].total_liters += Number(d.liters || 0)
+        dieselMap[vehicle].total_amount += Number(d.amount || 0)
+        dieselMap[vehicle].total_def += d.adblue_def ? 1 : 0
+      })
+      setDieselData(Object.values(dieselMap))
 
-      const compMap = {}
-      lData.forEach(l => { compMap[l.company_id] = (compMap[l.company_id] || 0) + 1 })
-      setCompanyLoads(Object.entries(compMap).map(([id, count]) => ({ name: cMap[id] || 'Unknown', count })))
+      const totalSummary = { total_liters: 0, total_amount: 0, total_def: 0 }
+      Object.values(dieselMap).forEach(d => {
+        totalSummary.total_liters += d.total_liters
+        totalSummary.total_amount += d.total_amount
+        totalSummary.total_def += d.total_def
+      })
+      setDieselSummary(totalSummary)
+
+      const vehicleDetailed = []
+      lData.forEach(l => {
+        vehicleDetailed.push({ vehicle: vMap[l.vehicle_id] || 'Unknown', company: cMap[l.company_id] || 'Unknown', date: l.created_at, tons: l.tons || 0 })
+      })
+      setVehicleTrips(vehicleDetailed)
+
+      const companyDetailed = []
+      lData.forEach(l => {
+        companyDetailed.push({ company_name: cMap[l.company_id] || 'Unknown', vehicle_name: vMap[l.vehicle_id] || 'Unknown', date: l.created_at, tons: l.tons || 0, driver_name: dMap[l.driver_id] || 'Unknown' })
+      })
+      setCompanyLoads(companyDetailed)
 
     } catch (err) {
-      console.error(err)
-      alert("Error fetching reports")
+      console.error(err); alert("Error fetching reports")
     }
     setLoading(false)
   }
 
-  const styles = { cardStyle, tableTitleStyle, tableStyle, thStyle, tdStyle, badgeStyle };
+  const styles = { 
+    cardStyle, 
+    tableTitleStyle, 
+    tableStyle, 
+    thStyle, 
+    tdStyle, 
+    badgeStyle,
+    tableContainer: { overflowX: 'auto', width: '100%' } // Added for scrollable tables on mobile
+  };
 
   return (
     <div style={layoutStyle(isMobile)}>
+      {/* Sidebar */}
       <div style={sidebarStyle(isMobile)}>
         <div style={logoSectionStyle(isMobile)}>
           <div style={avatarStyle}>{user.name[0].toUpperCase()}</div>
           {!isMobile && (
             <div style={{ marginLeft: '12px' }}>
               <div style={{ fontWeight: 'bold', fontSize: '14px' }}>{user.name}</div>
-              <div style={{ fontSize: '11px', color: '#888' }}>Accountant</div>
+              <div style={{ fontSize: '11px', color: '#94a3b8' }}>Accountant</div>
             </div>
           )}
         </div>
-        <div style={{ flex: 1, width: '100%' }}>
-          <div onClick={() => setTab('driver')} style={menuItemStyle(tab === 'driver')}>🚚 Driver Reports</div>
-          <div onClick={() => setTab('helper')} style={menuItemStyle(tab === 'helper')}>🤝 Helper Reports</div>
-          <div onClick={() => setTab('vehicle')} style={menuItemStyle(tab === 'vehicle')}>🚛 Vehicle Trips</div>
-          <div onClick={() => setTab('company')} style={menuItemStyle(tab === 'company')}>🏢 Company Loads</div>
-          <div onClick={() => setTab('diesel')} style={menuItemStyle(tab === 'diesel')}>⛽ Diesel Summary</div>
+        
+        <div style={menuContainerStyle(isMobile)}>
+          <div onClick={() => setTab('driver')} style={menuItemStyle(tab === 'driver', isMobile)}>🚚 {isMobile ? 'Drivers' : 'Driver Reports'}</div>
+          <div onClick={() => setTab('helper')} style={menuItemStyle(tab === 'helper', isMobile)}>🤝 {isMobile ? 'Helpers' : 'Helper Reports'}</div>
+          <div onClick={() => setTab('vehicle')} style={menuItemStyle(tab === 'vehicle', isMobile)}>🚛 {isMobile ? 'Vehicles' : 'Vehicle Trips'}</div>
+          <div onClick={() => setTab('company')} style={menuItemStyle(tab === 'company', isMobile)}>🏢 {isMobile ? 'Companies' : 'Company Loads'}</div>
+          <div onClick={() => setTab('diesel')} style={menuItemStyle(tab === 'diesel', isMobile)}>⛽ {isMobile ? 'Diesel' : 'Diesel Summary'}</div>
         </div>
-        <button onClick={handleLogout} style={logoutButtonStyle}>Logout</button>
+        
+        {!isMobile && <button onClick={handleLogout} style={logoutButtonStyle}>Logout</button>}
       </div>
 
+      {/* Main Content Area */}
       <div style={contentAreaStyle(isMobile)}>
-        <div style={headerStyle}>
-          <h2 style={{ margin: 0 }}>{tab.toUpperCase()} Panel</h2>
-          <div style={dateBadgeStyle}>{new Date().toLocaleDateString()}</div>
-        </div>
-
-        <div style={cardStyle}>
-          <div style={{ display: 'flex', gap: '15px', flexWrap: 'wrap', alignItems: 'flex-end' }}>
-            <div style={inputGroup}>
-              <label style={labelStyle}>From Date</label>
-              <input type="date" value={fromDate} onChange={e => setFromDate(e.target.value)} style={fieldStyle} />
-            </div>
-            <div style={inputGroup}>
-              <label style={labelStyle}>To Date</label>
-              <input type="date" value={toDate} onChange={e => setToDate(e.target.value)} style={fieldStyle} />
-            </div>
-            <button onClick={loadReports} style={primaryButtonStyle}>{loading ? "..." : "Search"}</button>
-            
-            {tab === 'driver' && (
-              <>
-                <button onClick={() => downloadDriverFullPDF(fromDate, toDate, driverData, driverHistory, nameMaps)} style={secondaryButtonStyle}>Full PDF</button>
-                <button onClick={() => { if(!selectedDriver) return alert("Select a driver"); downloadSelectedDriverPDF(selectedDriver, fromDate, toDate, driverHistory, nameMaps)}} style={{ ...secondaryButtonStyle, background: '#7c3aed' }}>Driver PDF</button>
-              </>
-            )}
-
-            {tab === 'helper' && (
-              <>
-                <button onClick={() => downloadHelperFullPDF(fromDate, toDate, helperData, helperHistory, nameMaps)} style={secondaryButtonStyle}>Full PDF</button>
-                <button onClick={() => { if(!selectedHelper) return alert("Select a helper"); downloadSelectedHelperPDF(selectedHelper, fromDate, toDate, helperHistory, nameMaps)}} style={{ ...secondaryButtonStyle, background: '#9333ea' }}>Helper PDF</button>
-              </>
-            )}
-
-            {tab === 'vehicle' && (
-              <>
-                <button onClick={() => downloadVehicleFullPDF(fromDate, toDate, vehicleTrips)} style={secondaryButtonStyle}>Full PDF</button>
-                <button onClick={() => { if (!selectedVehicle) return alert("Select a vehicle"); downloadSelectedVehiclePDF(selectedVehicle, fromDate, toDate, vehicleTrips)}} style={{ ...secondaryButtonStyle, background: '#7c3aed' }}>Vehicle PDF</button>
-              </>
-            )}
+        <div style={headerStyle(isMobile)}>
+          <h2 style={{ margin: 0, fontSize: isMobile ? '18px' : '24px' }}>{tab.toUpperCase()} Panel</h2>
+          <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+            <div style={dateBadgeStyle(isMobile)}>{new Date().toLocaleDateString()}</div>
+            {isMobile && <button onClick={handleLogout} style={mobileLogoutStyle}>Log out</button>}
           </div>
         </div>
 
-        <div style={{ marginTop: '30px' }}>
-          {tab === 'driver' && <DriverReport driverData={driverData} driverHistory={driverHistory} nameMaps={nameMaps} styles={styles} selectedDriver={selectedDriver} setSelectedDriver={setSelectedDriver} />}
-          
-          {tab === 'helper' && (
-            <HelperReport 
-              helperData={helperData} 
-              helperHistory={helperHistory} 
-              nameMaps={nameMaps} 
-              styles={styles} 
-              selectedHelper={selectedHelper}    // ✅ PASSING PROP
-              setSelectedHelper={setSelectedHelper} // ✅ PASSING PROP
-            />
-          )}
+        {/* Filter Section */}
+        <div style={cardStyle}>
+          <div style={filterGridStyle(isMobile)}>
+            <div style={inputGroup}>
+              <label style={labelStyle}>From</label>
+              <input type="date" value={fromDate} onChange={e => setFromDate(e.target.value)} style={fieldStyle} />
+            </div>
+            <div style={inputGroup}>
+              <label style={labelStyle}>To</label>
+              <input type="date" value={toDate} onChange={e => setToDate(e.target.value)} style={fieldStyle} />
+            </div>
+            
+            <div style={buttonGroupStyle(isMobile)}>
+              <button onClick={loadReports} style={primaryButtonStyle(isMobile)}>{loading ? "..." : "Search"}</button>
+              
+              {tab === 'driver' && (
+                <>
+                  <button onClick={() => downloadDriverFullPDF(fromDate, toDate, driverData, driverHistory, nameMaps)} style={secondaryButtonStyle(isMobile)}>Full PDF</button>
+                  <button onClick={() => { if(!selectedDriver) return alert("Select a driver"); downloadSelectedDriverPDF(selectedDriver, fromDate, toDate, driverHistory, nameMaps)}} style={{ ...secondaryButtonStyle(isMobile), background: '#7c3aed' }}>Driver PDF</button>
+                </>
+              )}
 
+              {tab === 'helper' && (
+                <>
+                  <button onClick={() => downloadHelperFullPDF(fromDate, toDate, helperData, helperHistory, nameMaps)} style={secondaryButtonStyle(isMobile)}>Full PDF</button>
+                  <button onClick={() => { if(!selectedHelper) return alert("Select a helper"); downloadSelectedHelperPDF(selectedHelper, fromDate, toDate, helperHistory, nameMaps)}} style={{ ...secondaryButtonStyle(isMobile), background: '#9333ea' }}>Helper PDF</button>
+                </>
+              )}
+
+              {tab === 'vehicle' && (
+                <>
+                  <button onClick={() => downloadVehicleFullPDF(fromDate, toDate, vehicleTrips)} style={secondaryButtonStyle(isMobile)}>Full PDF</button>
+                  <button onClick={() => { if (!selectedVehicle) return alert("Select a vehicle"); downloadSelectedVehiclePDF(selectedVehicle, fromDate, toDate, vehicleTrips)}} style={{ ...secondaryButtonStyle(isMobile), background: '#7c3aed' }}>Vehicle PDF</button>
+                </>
+              )}
+
+              {tab === 'company' && (
+                <>
+                  <select value={selectedCompany} onChange={(e) => setSelectedCompany(e.target.value)} style={fieldStyle}>
+                    <option value="">Select Company</option>
+                    {[...new Set(companyLoads.map(c => c.company_name))].map((name, i) => (
+                      <option key={i} value={name}>{name}</option>
+                    ))}
+                  </select>
+                  <button onClick={() => downloadCompanyFullPDF(fromDate, toDate, companyLoads)} style={secondaryButtonStyle(isMobile)}>Full PDF</button>
+                  <button onClick={() => { if (!selectedCompany) return alert("Select a company"); downloadSelectedCompanyPDF(selectedCompany, fromDate, toDate, companyLoads); }} style={{ ...secondaryButtonStyle(isMobile), background: '#7c3aed' }}>Company PDF</button>
+                </>
+              )}
+
+              {tab === 'diesel' && (
+                <>
+                   <select value={selectedVehicle} onChange={(e) => setSelectedVehicle(e.target.value)} style={fieldStyle}>
+                    <option value="">Select Vehicle</option>
+                    {[...new Set(dieselData.map(d => d.vehicle_name))].map((name, i) => (
+                      <option key={i} value={name}>{name}</option>
+                    ))}
+                  </select>
+                  <button onClick={() => downloadDieselFullPDF(fromDate, toDate, dieselData)} style={secondaryButtonStyle(isMobile)}>Full PDF</button>
+                  <button onClick={() => { if (!selectedVehicle) return alert("Select a vehicle"); downloadSelectedDieselPDF(selectedVehicle, fromDate, toDate, dieselData) }} style={{ ...secondaryButtonStyle(isMobile), background: '#7c3aed' }}>Vehicle PDF</button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Data Display Area */}
+        <div style={{ marginTop: '20px', overflowX: 'auto' }}>
+          {tab === 'driver' && <DriverReport driverData={driverData} driverHistory={driverHistory} nameMaps={nameMaps} styles={styles} selectedDriver={selectedDriver} setSelectedDriver={setSelectedDriver} />}
+          {tab === 'helper' && <HelperReport helperData={helperData} helperHistory={helperHistory} nameMaps={nameMaps} styles={styles} selectedHelper={selectedHelper} setSelectedHelper={setSelectedHelper} />}
           {tab === 'vehicle' && <VehicleReport vehicleTrips={vehicleTrips} styles={styles} selectedVehicle={selectedVehicle} setSelectedVehicle={setSelectedVehicle} />}
-          {tab === 'company' && <CompanyReport companyLoads={companyLoads} styles={styles} />}
-          {tab === 'diesel' && <DieselReport dieselData={dieselData} styles={styles} />}
+          {tab === 'company' && <CompanyReport companyLoads={companyLoads} styles={styles} selectedCompany={selectedCompany} />}
+          {tab === 'diesel' && <DieselReport dieselData={dieselData} dieselSummary={dieselSummary} styles={styles} selectedVehicle={selectedVehicle} setSelectedVehicle={setSelectedVehicle} />}
         </div>
       </div>
     </div>
   )
 }
 
-// Styling Constants
-const badgeStyle = (type) => ({ background: type === 'Loading' ? '#e0f2fe' : '#fef2f2', color: type === 'Loading' ? '#0369a1' : '#b91c1c', padding: '4px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', textTransform: 'uppercase' })
-const layoutStyle = (isMobile) => ({ display: 'flex', flexDirection: isMobile ? 'column' : 'row', height: '100vh', background: '#f8fafc' })
-const sidebarStyle = (isMobile) => ({ width: isMobile ? '260px' : '260px', background: '#0f172a', color: 'white', padding: '20px', display: 'flex', flexDirection: 'column' })
-const logoSectionStyle = (isMobile) => ({ display: 'flex', alignItems: 'center', marginBottom: '40px' })
-const avatarStyle = { width: '42px', height: '42px', background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold' }
-const contentAreaStyle = (isMobile) => ({ flex: 1, padding: '40px', overflowY: 'auto' })
-const headerStyle = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '30px' }
-const cardStyle = { background: 'white', padding: '20px', borderRadius: '16px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }
+// ✅ UPDATED RESPONSIVE STYLES
+const layoutStyle = (isMobile) => ({ 
+  display: 'flex', 
+  flexDirection: isMobile ? 'column' : 'row', 
+  height: '100vh', 
+  background: '#f8fafc',
+  overflow: 'hidden'
+})
+
+const sidebarStyle = (isMobile) => ({ 
+  width: isMobile ? '100%' : '260px', 
+  height: isMobile ? 'auto' : '100vh',
+  background: '#0f172a', 
+  color: 'white', 
+  padding: isMobile ? '10px 15px' : '20px', 
+  display: 'flex', 
+  flexDirection: isMobile ? 'row' : 'column',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+  zIndex: 100
+})
+
+const menuContainerStyle = (isMobile) => ({ 
+  display: 'flex', 
+  flexDirection: isMobile ? 'row' : 'column', 
+  flex: 1, 
+  width: isMobile ? 'auto' : '100%',
+  overflowX: isMobile ? 'auto' : 'visible',
+  gap: isMobile ? '10px' : '4px',
+  padding: isMobile ? '5px 0' : '0'
+})
+
+const menuItemStyle = (active, isMobile) => ({ 
+  background: active ? '#2563eb' : 'transparent', 
+  color: active ? 'white' : '#94a3b8', 
+  padding: isMobile ? '8px 12px' : '12px 16px', 
+  borderRadius: '8px', 
+  cursor: 'pointer',
+  fontSize: isMobile ? '12px' : '14px',
+  whiteSpace: 'nowrap',
+  transition: 'all 0.2s ease'
+})
+
+const contentAreaStyle = (isMobile) => ({ 
+  flex: 1, 
+  padding: isMobile ? '15px' : '30px', 
+  overflowY: 'auto',
+  width: '100%'
+})
+
+const headerStyle = (isMobile) => ({ 
+  display: 'flex', 
+  justifyContent: 'space-between', 
+  alignItems: 'center', 
+  marginBottom: '20px' 
+})
+
+const filterGridStyle = (isMobile) => ({
+  display: 'grid',
+  gridTemplateColumns: isMobile ? '1fr 1fr' : 'repeat(auto-fit, minmax(150px, 1fr))',
+  gap: '15px',
+  alignItems: 'end'
+})
+
+const buttonGroupStyle = (isMobile) => ({
+  gridColumn: isMobile ? 'span 2' : 'span 3',
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: '8px',
+  marginTop: isMobile ? '10px' : '0'
+})
+
+const logoSectionStyle = (isMobile) => ({ 
+  display: 'flex', 
+  alignItems: 'center', 
+  marginRight: isMobile ? '15px' : '0',
+  marginBottom: isMobile ? '0' : '30px' 
+})
+
+const avatarStyle = { 
+  width: '36px', 
+  height: '36px', 
+  background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)', 
+  borderRadius: '10px', 
+  display: 'flex', 
+  alignItems: 'center', 
+  justifyContent: 'center', 
+  fontWeight: 'bold',
+  fontSize: '14px'
+}
+
+const fieldStyle = { 
+  padding: '10px', 
+  borderRadius: '8px', 
+  border: '1px solid #e2e8f0',
+  fontSize: '13px',
+  width: '100%',
+  outline: 'none'
+}
+
+const primaryButtonStyle = (isMobile) => ({ 
+  background: '#2563eb', 
+  color: 'white', 
+  border: 'none', 
+  padding: '10px 18px', 
+  borderRadius: '8px', 
+  cursor: 'pointer',
+  fontSize: '13px',
+  fontWeight: '600'
+})
+
+const secondaryButtonStyle = (isMobile) => ({ 
+  background: '#059669', 
+  color: 'white', 
+  border: 'none', 
+  padding: '10px 18px', 
+  borderRadius: '8px', 
+  cursor: 'pointer',
+  fontSize: '13px',
+  fontWeight: '600'
+})
+
+const mobileLogoutStyle = {
+  background: '#fef2f2',
+  color: '#dc2626',
+  border: '1px solid #fee2e2',
+  padding: '6px 12px',
+  borderRadius: '20px',
+  fontSize: '12px',
+  cursor: 'pointer'
+}
+
+const logoutButtonStyle = { 
+  background: 'rgba(248, 113, 113, 0.1)', 
+  border: 'none', 
+  color: '#f87171', 
+  padding: '12px', 
+  borderRadius: '10px', 
+  cursor: 'pointer', 
+  width: '100%', 
+  marginTop: '20px' 
+}
+
 const inputGroup = { display: 'flex', flexDirection: 'column', gap: '5px' }
-const labelStyle = { fontSize: '11px', fontWeight: 'bold', color: '#64748b' }
-const fieldStyle = { padding: '10px', borderRadius: '8px', border: '1px solid #e2e8f0' }
-const primaryButtonStyle = { background: '#2563eb', color: 'white', border: 'none', padding: '10px 24px', borderRadius: '8px', cursor: 'pointer' }
-const secondaryButtonStyle = { background: '#059669', color: 'white', border: 'none', padding: '10px 24px', borderRadius: '8px', cursor: 'pointer' }
-const logoutButtonStyle = { background: 'rgba(248, 113, 113, 0.1)', border: 'none', color: '#f87171', padding: '12px', borderRadius: '10px', cursor: 'pointer', width: '100%' }
-const menuItemStyle = (active) => ({ background: active ? '#2563eb' : 'transparent', color: active ? 'white' : '#94a3b8', padding: '12px 16px', borderRadius: '10px', marginBottom: '8px', cursor: 'pointer' })
-const tableStyle = { width: '100%', borderCollapse: 'collapse' }
-const thStyle = { textAlign: 'left', padding: '12px', color: '#94a3b8', fontSize: '12px', borderBottom: '1px solid #f1f5f9' }
-const tdStyle = { padding: '12px', fontSize: '14px', borderBottom: '1px solid #f8fafc' }
+const labelStyle = { fontSize: '11px', fontWeight: 'bold', color: '#64748b', textTransform: 'uppercase' }
+const cardStyle = { background: 'white', padding: '15px', borderRadius: '12px', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }
+const badgeStyle = (type) => ({ background: type === 'Loading' ? '#e0f2fe' : '#fef2f2', color: type === 'Loading' ? '#0369a1' : '#b91c1c', padding: '4px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', textTransform: 'uppercase' })
+const tableStyle = { width: '100%', borderCollapse: 'collapse', minWidth: '600px' }
+const thStyle = { textAlign: 'left', padding: '12px', color: '#94a3b8', fontSize: '12px', borderBottom: '1px solid #f1f5f9', whiteSpace: 'nowrap' }
+const tdStyle = { padding: '12px', fontSize: '13px', borderBottom: '1px solid #f8fafc', whiteSpace: 'nowrap' }
 const tableTitleStyle = { margin: '0 0 15px 0', fontSize: '16px', fontWeight: '700' }
-const dateBadgeStyle = { background: 'white', padding: '8px 16px', borderRadius: '20px', fontSize: '13px', border: '1px solid #e2e8f0' }
+const dateBadgeStyle = (isMobile) => ({ background: 'white', padding: '6px 14px', borderRadius: '20px', fontSize: '12px', border: '1px solid #e2e8f0' })

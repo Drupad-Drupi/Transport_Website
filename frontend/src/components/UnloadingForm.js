@@ -1,16 +1,60 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 
 export default function UnloadingForm({ companies, drivers, vehicles, helpers, color, icon }) {
+  // Form States
   const [selectedCompany, setSelectedCompany] = useState('')
   const [selectedRoute, setSelectedRoute] = useState('')
   const [selectedDriver, setSelectedDriver] = useState('')
   const [selectedVehicle, setSelectedVehicle] = useState('')
   const [money, setMoney] = useState('')
-  const [tons, setTons] = useState('') // STEP 1: Add State for Tons
+  const [tons, setTons] = useState('') 
   const [extraAmount, setExtraAmount] = useState('')
   const [selectedHelpers, setSelectedHelpers] = useState([])
   const [routes, setRoutes] = useState([])
+
+  // Loading Link States
+  const [loadingEntries, setLoadingEntries] = useState([])
+  const [selectedLoading, setSelectedLoading] = useState('')
+
+  // Load recent loading records on mount
+  useEffect(() => {
+    loadLoadingEntries()
+  }, [])
+
+  const loadLoadingEntries = async () => {
+    // ✅ STEP 1: Filter only pending entries
+    const { data } = await supabase
+      .from('loading_entries')
+      .select('*')
+      .eq('status', 'pending') // Only fetch records that haven't been unloaded yet
+      .order('created_at', { ascending: false })
+      .limit(30)
+
+    console.log("Loading entries fetched (Pending only):", data)
+    setLoadingEntries(data || [])
+  }
+
+  // Auto-fill logic
+  const handleLoadingSelect = async (id) => {
+    setSelectedLoading(id)
+    if (!id) return
+
+    const entry = loadingEntries.find(l => String(l.id) === String(id))
+
+    if (entry) {
+      setSelectedCompany(entry.company_id)
+      
+      // Load routes for the company so the route ID has a match in the dropdown
+      const { data: routeData } = await supabase.from('routes').select('*').eq('company_id', entry.company_id)
+      setRoutes(routeData || [])
+      
+      setSelectedRoute(entry.route_id)
+      setSelectedDriver(entry.driver_id)
+      setSelectedVehicle(entry.vehicle_id)
+      setTons(entry.tons)
+    }
+  }
 
   const handleCompanyChange = async (id) => {
     setSelectedCompany(id); 
@@ -34,37 +78,50 @@ export default function UnloadingForm({ companies, drivers, vehicles, helpers, c
   }
 
   const handleSubmit = async () => {
-    // STEP 3: Update Validation to include tons
     if (!selectedCompany || !selectedRoute || !selectedDriver || !selectedVehicle || !money || !tons) {
-      alert("Please fill all fields including Weight (Tons)"); 
+      alert("Please fill all fields"); 
       return;
     }
 
     const routeObj = routes.find(r => r.id === selectedRoute)
     const helperData = selectedHelpers.map(h => ({ helper_id: h.id, amount: Number(h.amount || 0) }))
 
-    // STEP 4: Insert into Supabase
+    // 1. Save Unloading Entry
     const { error } = await supabase.from('unloading_entries').insert([{
+      loading_id: selectedLoading || null,
       company_id: selectedCompany, 
       route_id: selectedRoute, 
       driver_id: selectedDriver,
       vehicle_id: selectedVehicle, 
-      driver_amount: money, 
-      tons: Number(tons), // Save tons as a number
+      driver_amount: Number(money), 
+      tons: Number(tons), 
       helpers: helperData, 
-      extra_amount: extraAmount,
-      // Pulling locations from the selected route dropdown logic
+      extra_amount: Number(extraAmount || 0),
       from_location: routeObj?.from_location || '',
       to_location: routeObj?.to_location || ''
     }])
 
-    if (error) alert("Error: " + error.message)
-    else {
-      alert(`Unloading entry saved 🔥`)
-      // STEP 5: Reset all states
+    if (error) {
+      alert("Error: " + error.message)
+    } else {
+      // ✅ STEP 2: Mark as unloaded in loading_entries table
+      if (selectedLoading) {
+        await supabase
+          .from('loading_entries')
+          .update({ status: 'unloaded' })
+          .eq('id', selectedLoading)
+      }
+
+      alert(`Unloading entry saved successfully! 🔥`)
+
+      // ✅ STEP 3: Refresh dropdown so completed records disappear
+      await loadLoadingEntries()
+
+      // Reset Form
       setSelectedCompany(''); setSelectedRoute(''); setSelectedDriver(''); 
-      setSelectedVehicle(''); setMoney(''); setTons(''); // Reset Tons
-      setSelectedHelpers([]); setExtraAmount(''); setRoutes([])
+      setSelectedVehicle(''); setMoney(''); setTons(''); 
+      setSelectedHelpers([]); setExtraAmount(''); setRoutes([]);
+      setSelectedLoading(''); 
     }
   }
 
@@ -76,6 +133,28 @@ export default function UnloadingForm({ companies, drivers, vehicles, helpers, c
       </div>
       
       <div style={gridStyle}>
+        
+        {/* Link Dropdown */}
+        <div style={{ ...inputGroup, gridColumn: '1 / -1' }}>
+          <label style={{ ...labelStyle, color: '#2563eb' }}>Select Loading Entry to Auto-Fill (Pending Only)</label>
+          <select 
+            style={{ ...fieldStyle, border: '1px solid #2563eb', background: '#eff6ff' }} 
+            value={selectedLoading}
+            onChange={(e) => handleLoadingSelect(e.target.value)}
+          >
+            <option value="">-- Search Loading Record --</option>
+            {loadingEntries.map(l => {
+              const company = companies.find(c => String(c.id) === String(l.company_id))
+              const vehicle = vehicles.find(v => String(v.id) === String(l.vehicle_id))
+              return (
+                <option key={l.id} value={l.id}>
+                  {company?.name || 'Unknown'} - {vehicle?.vehicle_number || 'N/A'} ({l.tons} tons)
+                </option>
+              )
+            })}
+          </select>
+        </div>
+
         <div style={inputGroup}><label style={labelStyle}>Company</label>
           <select style={fieldStyle} value={selectedCompany} onChange={e => handleCompanyChange(e.target.value)}>
             <option value="">Select Company</option>
@@ -83,7 +162,6 @@ export default function UnloadingForm({ companies, drivers, vehicles, helpers, c
           </select>
         </div>
 
-        {/* Route Dropdown with From/To included */}
         <div style={inputGroup}><label style={labelStyle}>Route (From - To)</label>
           <select style={fieldStyle} value={selectedRoute} disabled={!selectedCompany} onChange={e => setSelectedRoute(e.target.value)}>
             <option value="">Select Route</option>
@@ -109,16 +187,14 @@ export default function UnloadingForm({ companies, drivers, vehicles, helpers, c
           </select>
         </div>
 
-        <div style={inputGroup}><label style={labelStyle}>Driver Amount</label>
-          <input type="number" style={fieldStyle} value={money} onChange={e => setMoney(e.target.value)} placeholder="Amount" />
-        </div>
-
-        {/* STEP 2: Add Tons Input Field */}
         <div style={inputGroup}><label style={labelStyle}>Tons (Weight)</label>
           <input type="number" style={fieldStyle} value={tons} onChange={e => setTons(e.target.value)} placeholder="Enter tons" />
         </div>
 
-        {/* Helpers Assignment */}
+        <div style={inputGroup}><label style={labelStyle}>Driver Amount</label>
+          <input type="number" style={fieldStyle} value={money} onChange={e => setMoney(e.target.value)} placeholder="Amount" />
+        </div>
+
         <div style={{ gridColumn: '1 / -1', marginTop: '15px' }}>
           <div style={inputGroup}>
             <label style={labelStyle}>Helpers Assignment</label>
