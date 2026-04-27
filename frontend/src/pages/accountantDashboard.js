@@ -161,12 +161,13 @@ export default function AccountantDashboard({ setPage }) {
     setLoading(false)
   }
 
+  // ✅ UPDATED STYLES OBJECT WITH isMobile PROP SUPPORT
   const styles = { 
     cardStyle, 
     tableTitleStyle, 
-    tableStyle, 
-    thStyle, 
-    tdStyle, 
+    tableStyle: tableStyle(isMobile), 
+    thStyle: thStyle(isMobile), 
+    tdStyle: tdStyle(isMobile), 
     badgeStyle,
     tableContainer: { overflowX: 'auto', width: '100%' } 
   };
@@ -291,199 +292,71 @@ export default function AccountantDashboard({ setPage }) {
 
         {/* Data Display Area */}
         <div style={{ marginTop: '20px', overflowX: 'auto' }}>
-          {tab === 'driver' && <DriverReport driverData={driverData} driverHistory={driverHistory} nameMaps={nameMaps} styles={styles} selectedDriver={selectedDriver} setSelectedDriver={setSelectedDriver} />}
-          {tab === 'helper' && <HelperReport helperData={helperData} helperHistory={helperHistory} nameMaps={nameMaps} styles={styles} selectedHelper={selectedHelper} setSelectedHelper={setSelectedHelper} />}
-          {tab === 'vehicle' && <VehicleReport vehicleTrips={vehicleTrips} styles={styles} selectedVehicle={selectedVehicle} setSelectedVehicle={setSelectedVehicle} />}
-          {tab === 'company' && <CompanyReport companyLoads={companyLoads} styles={styles} selectedCompany={selectedCompany} />}
-          {tab === 'diesel' && <DieselReport dieselData={dieselData} dieselSummary={dieselSummary} styles={styles} selectedVehicle={selectedVehicle} setSelectedVehicle={setSelectedVehicle} />}
+          {tab === 'driver' && <DriverReport driverData={driverData} driverHistory={driverHistory} nameMaps={nameMaps} styles={styles} selectedDriver={selectedDriver} setSelectedDriver={setSelectedDriver} isMobile={isMobile} />}
+          {tab === 'helper' && <HelperReport helperData={helperData} helperHistory={helperHistory} nameMaps={nameMaps} styles={styles} selectedHelper={selectedHelper} setSelectedHelper={setSelectedHelper} isMobile={isMobile} />}
+          {tab === 'vehicle' && <VehicleReport vehicleTrips={vehicleTrips} styles={styles} selectedVehicle={selectedVehicle} setSelectedVehicle={setSelectedVehicle} isMobile={isMobile} />}
+          {tab === 'company' && <CompanyReport companyLoads={companyLoads} styles={styles} selectedCompany={selectedCompany} isMobile={isMobile} />}
+          {tab === 'diesel' && <DieselReport dieselData={dieselData} dieselSummary={dieselSummary} styles={styles} selectedVehicle={selectedVehicle} setSelectedVehicle={setSelectedVehicle} isMobile={isMobile} />}
         </div>
       </div>
     </div>
   )
 }
 
-// STYLES
-const layoutStyle = (isMobile) => ({ 
-  display: 'flex', 
-  flexDirection: isMobile ? 'column' : 'row', 
-  height: '100vh', 
-  background: '#f8fafc',
-  overflow: 'hidden'
-})
+// ✅ LAYOUT STYLES
+const layoutStyle = (isMobile) => ({ display: 'flex', flexDirection: isMobile ? 'column' : 'row', height: '100vh', background: '#f8fafc', overflow: 'hidden' })
+const sidebarStyle = (isMobile) => ({ width: isMobile ? '100%' : '260px', height: isMobile ? 'auto' : '100vh', background: '#0f172a', color: 'white', padding: isMobile ? '10px 15px' : '20px', display: 'flex', flexDirection: isMobile ? 'row' : 'column', justifyContent: 'space-between', alignItems: 'center', zIndex: 100 })
+const menuContainerStyle = (isMobile) => ({ display: 'flex', flexDirection: isMobile ? 'row' : 'column', flex: 1, width: isMobile ? 'auto' : '100%', overflowX: isMobile ? 'auto' : 'visible', gap: isMobile ? '10px' : '4px', padding: isMobile ? '5px 0' : '0' })
+const menuItemStyle = (active, isMobile) => ({ background: active ? '#2563eb' : 'transparent', color: active ? 'white' : '#94a3b8', padding: isMobile ? '8px 12px' : '12px 16px', borderRadius: '8px', cursor: 'pointer', fontSize: isMobile ? '12px' : '14px', whiteSpace: 'nowrap', transition: 'all 0.2s ease' })
+const contentAreaStyle = (isMobile) => ({ flex: 1, padding: isMobile ? '15px' : '30px', overflowY: 'auto', width: '100%' })
+const headerStyle = (isMobile) => ({ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' })
 
-const sidebarStyle = (isMobile) => ({ 
-  width: isMobile ? '100%' : '260px', 
-  height: isMobile ? 'auto' : '100vh',
-  background: '#0f172a', 
-  color: 'white', 
-  padding: isMobile ? '10px 15px' : '20px', 
-  display: 'flex', 
-  flexDirection: isMobile ? 'row' : 'column',
-  justifyContent: 'space-between',
-  alignItems: 'center',
-  zIndex: 100
-})
-
-const menuContainerStyle = (isMobile) => ({ 
-  display: 'flex', 
-  flexDirection: isMobile ? 'row' : 'column', 
-  flex: 1, 
-  width: isMobile ? 'auto' : '100%',
-  overflowX: isMobile ? 'auto' : 'visible',
-  gap: isMobile ? '10px' : '4px',
-  padding: isMobile ? '5px 0' : '0'
-})
-
-const menuItemStyle = (active, isMobile) => ({ 
-  background: active ? '#2563eb' : 'transparent', 
-  color: active ? 'white' : '#94a3b8', 
-  padding: isMobile ? '8px 12px' : '12px 16px', 
-  borderRadius: '8px', 
-  cursor: 'pointer',
-  fontSize: isMobile ? '12px' : '14px',
-  whiteSpace: 'nowrap',
-  transition: 'all 0.2s ease'
-})
-
-const contentAreaStyle = (isMobile) => ({ 
-  flex: 1, 
-  padding: isMobile ? '15px' : '30px', 
-  overflowY: 'auto',
-  width: '100%'
-})
-
-const headerStyle = (isMobile) => ({ 
-  display: 'flex', 
-  justifyContent: 'space-between', 
-  alignItems: 'center', 
-  marginBottom: '20px' 
-})
-
-// ✅ FIX 3: Balanced Column Gap and Start Alignment
 const filterGridStyle = (isMobile) => ({
   display: 'grid',
-  gridTemplateColumns: isMobile 
-    ? '1fr'
-    : 'repeat(auto-fit, minmax(250px, 1fr))',
+  gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fit, minmax(250px, 1fr))',
   columnGap: '20px',   
   rowGap: '15px',
-  alignItems: 'start'   // ✅ Proper vertical alignment
+  alignItems: 'start'
 })
 
-// FULL WIDTH BUTTON ROW
-const buttonRowStyle = (isMobile) => ({
-  gridColumn: '1 / -1',
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: '10px',
-  justifyContent: isMobile ? 'center' : 'flex-start',
-  marginTop: '5px'
-})
+const buttonRowStyle = (isMobile) => ({ gridColumn: '1 / -1', display: 'flex', flexWrap: 'wrap', gap: '10px', justifyContent: isMobile ? 'center' : 'flex-start', marginTop: '5px' })
+const logoSectionStyle = (isMobile) => ({ display: 'flex', alignItems: 'center', marginRight: isMobile ? '15px' : '0', marginBottom: isMobile ? '0' : '30px' })
+const avatarStyle = { width: '36px', height: '36px', background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold', fontSize: '14px' }
+const fieldStyle = { padding: '10px', borderRadius: '8px', border: '1px solid #e2e8f0', fontSize: '13px', width: '100%', maxWidth: '100%', outline: 'none' }
+const inputGroup = { display: 'flex', flexDirection: 'column', gap: '5px', width: '100%', maxWidth: '280px' }
 
-const logoSectionStyle = (isMobile) => ({ 
-  display: 'flex', 
-  alignItems: 'center', 
-  marginRight: isMobile ? '15px' : '0',
-  marginBottom: isMobile ? '0' : '30px' 
-})
+const primaryButtonStyle = (isMobile) => ({ background: '#2563eb', color: 'white', border: 'none', padding: '10px 18px', borderRadius: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: '600', minWidth: isMobile ? '120px' : '140px', textAlign: 'center' })
+const secondaryButtonStyle = (isMobile) => ({ background: '#059669', color: 'white', border: 'none', padding: '10px 18px', borderRadius: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: '600', minWidth: isMobile ? '120px' : '140px', textAlign: 'center' })
+const purpleButton = (isMobile) => ({ background: '#7c3aed', color: 'white', border: 'none', padding: '10px 18px', borderRadius: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: '600', minWidth: isMobile ? '120px' : '140px', textAlign: 'center' })
+const mobileLogoutStyle = { background: '#fef2f2', color: '#dc2626', border: '1px solid #fee2e2', padding: '6px 12px', borderRadius: '20px', fontSize: '12px', cursor: 'pointer' }
+const logoutButtonStyle = { background: 'rgba(248, 113, 113, 0.1)', border: 'none', color: '#f87171', padding: '12px', borderRadius: '10px', cursor: 'pointer', width: '100%', marginTop: '20px' }
 
-const avatarStyle = { 
-  width: '36px', 
-  height: '36px', 
-  background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)', 
-  borderRadius: '10px', 
-  display: 'flex', 
-  alignItems: 'center', 
-  justifyContent: 'center', 
-  fontWeight: 'bold',
-  fontSize: '14px'
-}
-
-// ✅ FIX 2: Simplified Input Width
-const fieldStyle = { 
-  padding: '10px', 
-  borderRadius: '8px', 
-  border: '1px solid #e2e8f0',
-  fontSize: '13px',
-  width: '100%',
-  maxWidth: '100%',
-  outline: 'none'
-}
-
-// ✅ FIX 1: Maximum constraint for Input Groups
-const inputGroup = { 
-  display: 'flex', 
-  flexDirection: 'column', 
-  gap: '5px',
-  width: '100%',
-  maxWidth: '280px'   
-}
-
-const primaryButtonStyle = (isMobile) => ({ 
-  background: '#2563eb', 
-  color: 'white', 
-  border: 'none', 
-  padding: '10px 18px', 
-  borderRadius: '8px', 
-  cursor: 'pointer',
-  fontSize: '13px',
-  fontWeight: '600',
-  minWidth: isMobile ? '120px' : '140px',
-  textAlign: 'center'
-})
-
-const secondaryButtonStyle = (isMobile) => ({ 
-  background: '#059669', 
-  color: 'white', 
-  border: 'none', 
-  padding: '10px 18px', 
-  borderRadius: '8px', 
-  cursor: 'pointer',
-  fontSize: '13px',
-  fontWeight: '600',
-  minWidth: isMobile ? '120px' : '140px',
-  textAlign: 'center'
-})
-
-const purpleButton = (isMobile) => ({
-  background: '#7c3aed',
-  color: 'white',
-  border: 'none',
-  padding: '10px 18px', 
-  borderRadius: '8px', 
-  cursor: 'pointer',
-  fontSize: '13px',
-  fontWeight: '600',
-  minWidth: isMobile ? '120px' : '140px',
-  textAlign: 'center'
-})
-
-const mobileLogoutStyle = {
-  background: '#fef2f2',
-  color: '#dc2626',
-  border: '1px solid #fee2e2',
-  padding: '6px 12px',
-  borderRadius: '20px',
-  fontSize: '12px',
-  cursor: 'pointer'
-}
-
-const logoutButtonStyle = { 
-  background: 'rgba(248, 113, 113, 0.1)', 
-  border: 'none', 
-  color: '#f87171', 
-  padding: '12px', 
-  borderRadius: '10px', 
-  cursor: 'pointer', 
+// ✅ FIX 1: Responsive Table Style
+const tableStyle = (isMobile) => ({ 
   width: '100%', 
-  marginTop: '20px' 
-}
+  borderCollapse: 'collapse', 
+  minWidth: isMobile ? '100%' : '600px' 
+})
+
+// ✅ FIX 3 & 4: Optimization for Text and Font
+const thStyle = (isMobile) => ({ 
+  textAlign: 'left', 
+  padding: isMobile ? '8px' : '10px', 
+  fontSize: isMobile ? '11px' : '12px', 
+  color: '#94a3b8',
+  borderBottom: '1px solid #f1f5f9', 
+  whiteSpace: 'nowrap' 
+})
+
+const tdStyle = (isMobile) => ({ 
+  padding: isMobile ? '8px' : '10px', 
+  fontSize: isMobile ? '11px' : '12px', 
+  borderBottom: '1px solid #f8fafc', 
+  whiteSpace: 'nowrap' 
+})
 
 const labelStyle = { fontSize: '11px', fontWeight: 'bold', color: '#64748b', textTransform: 'uppercase' }
 const cardStyle = { background: 'white', padding: '15px', borderRadius: '12px', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }
 const badgeStyle = (type) => ({ background: type === 'Loading' ? '#e0f2fe' : '#fef2f2', color: type === 'Loading' ? '#0369a1' : '#b91c1c', padding: '4px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', textTransform: 'uppercase' })
-const tableStyle = { width: '100%', borderCollapse: 'collapse', minWidth: '600px' }
-const thStyle = { textAlign: 'left', padding: '12px', color: '#94a3b8', fontSize: '12px', borderBottom: '1px solid #f1f5f9', whiteSpace: 'nowrap' }
-const tdStyle = { padding: '12px', fontSize: '13px', borderBottom: '1px solid #f8fafc', whiteSpace: 'nowrap' }
 const tableTitleStyle = { margin: '0 0 15px 0', fontSize: '16px', fontWeight: '700' }
 const dateBadgeStyle = (isMobile) => ({ background: 'white', padding: '6px 14px', borderRadius: '20px', fontSize: '12px', border: '1px solid #e2e8f0' })
