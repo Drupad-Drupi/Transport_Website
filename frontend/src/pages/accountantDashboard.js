@@ -168,7 +168,7 @@ export default function AccountantDashboard({ setPage }) {
     thStyle, 
     tdStyle, 
     badgeStyle,
-    tableContainer: { overflowX: 'auto', width: '100%' } // Added for scrollable tables on mobile
+    tableContainer: { overflowX: 'auto', width: '100%' } 
   };
 
   return (
@@ -209,62 +209,80 @@ export default function AccountantDashboard({ setPage }) {
         {/* Filter Section */}
         <div style={cardStyle}>
           <div style={filterGridStyle(isMobile)}>
+            
+            {/* From Date */}
             <div style={inputGroup}>
               <label style={labelStyle}>From</label>
               <input type="date" value={fromDate} onChange={e => setFromDate(e.target.value)} style={fieldStyle} />
             </div>
+
+            {/* To Date */}
             <div style={inputGroup}>
               <label style={labelStyle}>To</label>
               <input type="date" value={toDate} onChange={e => setToDate(e.target.value)} style={fieldStyle} />
             </div>
+
+            {/* EXTRA FILTER (ONLY WHEN NEEDED) */}
+            {(tab === 'company' || tab === 'diesel') && (
+              <div style={inputGroup}>
+                <label style={labelStyle}>
+                  {tab === 'company' ? 'Company' : 'Vehicle'}
+                </label>
+                <select 
+                  value={tab === 'company' ? selectedCompany : selectedVehicle}
+                  onChange={(e) => tab === 'company' 
+                    ? setSelectedCompany(e.target.value) 
+                    : setSelectedVehicle(e.target.value)
+                  }
+                  style={fieldStyle}
+                >
+                  <option value="">Select {tab === 'company' ? 'Company' : 'Vehicle'}</option>
+                  {(tab === 'company'
+                    ? [...new Set(companyLoads.map(c => c.company_name))]
+                    : [...new Set(dieselData.map(d => d.vehicle_name))]
+                  ).map((name, i) => (
+                    <option key={i} value={name}>{name}</option>
+                  ))}
+                </select>
+              </div>
+            )}
             
-            <div style={buttonGroupStyle(isMobile)}>
+            {/* BUTTON ROW */}
+            <div style={buttonRowStyle(isMobile)}>
               <button onClick={loadReports} style={primaryButtonStyle(isMobile)}>{loading ? "..." : "Search"}</button>
               
               {tab === 'driver' && (
                 <>
                   <button onClick={() => downloadDriverFullPDF(fromDate, toDate, driverData, driverHistory, nameMaps)} style={secondaryButtonStyle(isMobile)}>Full PDF</button>
-                  <button onClick={() => { if(!selectedDriver) return alert("Select a driver"); downloadSelectedDriverPDF(selectedDriver, fromDate, toDate, driverHistory, nameMaps)}} style={{ ...secondaryButtonStyle(isMobile), background: '#7c3aed' }}>Driver PDF</button>
+                  <button onClick={() => { if(!selectedDriver) return alert("Select a driver"); downloadSelectedDriverPDF(selectedDriver, fromDate, toDate, driverHistory, nameMaps)}} style={purpleButton(isMobile)}>Driver PDF</button>
                 </>
               )}
 
               {tab === 'helper' && (
                 <>
                   <button onClick={() => downloadHelperFullPDF(fromDate, toDate, helperData, helperHistory, nameMaps)} style={secondaryButtonStyle(isMobile)}>Full PDF</button>
-                  <button onClick={() => { if(!selectedHelper) return alert("Select a helper"); downloadSelectedHelperPDF(selectedHelper, fromDate, toDate, helperHistory, nameMaps)}} style={{ ...secondaryButtonStyle(isMobile), background: '#9333ea' }}>Helper PDF</button>
+                  <button onClick={() => { if(!selectedHelper) return alert("Select a helper"); downloadSelectedHelperPDF(selectedHelper, fromDate, toDate, helperHistory, nameMaps)}} style={purpleButton(isMobile)}>Helper PDF</button>
                 </>
               )}
 
               {tab === 'vehicle' && (
                 <>
                   <button onClick={() => downloadVehicleFullPDF(fromDate, toDate, vehicleTrips)} style={secondaryButtonStyle(isMobile)}>Full PDF</button>
-                  <button onClick={() => { if (!selectedVehicle) return alert("Select a vehicle"); downloadSelectedVehiclePDF(selectedVehicle, fromDate, toDate, vehicleTrips)}} style={{ ...secondaryButtonStyle(isMobile), background: '#7c3aed' }}>Vehicle PDF</button>
+                  <button onClick={() => { if (!selectedVehicle) return alert("Select a vehicle"); downloadSelectedVehiclePDF(selectedVehicle, fromDate, toDate, vehicleTrips)}} style={purpleButton(isMobile)}>Vehicle PDF</button>
                 </>
               )}
 
               {tab === 'company' && (
                 <>
-                  <select value={selectedCompany} onChange={(e) => setSelectedCompany(e.target.value)} style={fieldStyle}>
-                    <option value="">Select Company</option>
-                    {[...new Set(companyLoads.map(c => c.company_name))].map((name, i) => (
-                      <option key={i} value={name}>{name}</option>
-                    ))}
-                  </select>
                   <button onClick={() => downloadCompanyFullPDF(fromDate, toDate, companyLoads)} style={secondaryButtonStyle(isMobile)}>Full PDF</button>
-                  <button onClick={() => { if (!selectedCompany) return alert("Select a company"); downloadSelectedCompanyPDF(selectedCompany, fromDate, toDate, companyLoads); }} style={{ ...secondaryButtonStyle(isMobile), background: '#7c3aed' }}>Company PDF</button>
+                  <button onClick={() => { if (!selectedCompany) return alert("Select a company"); downloadSelectedCompanyPDF(selectedCompany, fromDate, toDate, companyLoads); }} style={purpleButton(isMobile)}>Company PDF</button>
                 </>
               )}
 
               {tab === 'diesel' && (
                 <>
-                   <select value={selectedVehicle} onChange={(e) => setSelectedVehicle(e.target.value)} style={fieldStyle}>
-                    <option value="">Select Vehicle</option>
-                    {[...new Set(dieselData.map(d => d.vehicle_name))].map((name, i) => (
-                      <option key={i} value={name}>{name}</option>
-                    ))}
-                  </select>
                   <button onClick={() => downloadDieselFullPDF(fromDate, toDate, dieselData)} style={secondaryButtonStyle(isMobile)}>Full PDF</button>
-                  <button onClick={() => { if (!selectedVehicle) return alert("Select a vehicle"); downloadSelectedDieselPDF(selectedVehicle, fromDate, toDate, dieselData) }} style={{ ...secondaryButtonStyle(isMobile), background: '#7c3aed' }}>Vehicle PDF</button>
+                  <button onClick={() => { if (!selectedVehicle) return alert("Select a vehicle"); downloadSelectedDieselPDF(selectedVehicle, fromDate, toDate, dieselData) }} style={purpleButton(isMobile)}>Vehicle PDF</button>
                 </>
               )}
             </div>
@@ -284,7 +302,7 @@ export default function AccountantDashboard({ setPage }) {
   )
 }
 
-// ✅ UPDATED RESPONSIVE STYLES
+// STYLES
 const layoutStyle = (isMobile) => ({ 
   display: 'flex', 
   flexDirection: isMobile ? 'column' : 'row', 
@@ -341,19 +359,25 @@ const headerStyle = (isMobile) => ({
   marginBottom: '20px' 
 })
 
+// ✅ FIX 3: Balanced Column Gap and Start Alignment
 const filterGridStyle = (isMobile) => ({
   display: 'grid',
-  gridTemplateColumns: isMobile ? '1fr 1fr' : 'repeat(auto-fit, minmax(150px, 1fr))',
-  gap: '15px',
-  alignItems: 'end'
+  gridTemplateColumns: isMobile 
+    ? '1fr'
+    : 'repeat(auto-fit, minmax(250px, 1fr))',
+  columnGap: '20px',   
+  rowGap: '15px',
+  alignItems: 'start'   // ✅ Proper vertical alignment
 })
 
-const buttonGroupStyle = (isMobile) => ({
-  gridColumn: isMobile ? 'span 2' : 'span 3',
+// FULL WIDTH BUTTON ROW
+const buttonRowStyle = (isMobile) => ({
+  gridColumn: '1 / -1',
   display: 'flex',
   flexWrap: 'wrap',
-  gap: '8px',
-  marginTop: isMobile ? '10px' : '0'
+  gap: '10px',
+  justifyContent: isMobile ? 'center' : 'flex-start',
+  marginTop: '5px'
 })
 
 const logoSectionStyle = (isMobile) => ({ 
@@ -375,13 +399,24 @@ const avatarStyle = {
   fontSize: '14px'
 }
 
+// ✅ FIX 2: Simplified Input Width
 const fieldStyle = { 
   padding: '10px', 
   borderRadius: '8px', 
   border: '1px solid #e2e8f0',
   fontSize: '13px',
   width: '100%',
+  maxWidth: '100%',
   outline: 'none'
+}
+
+// ✅ FIX 1: Maximum constraint for Input Groups
+const inputGroup = { 
+  display: 'flex', 
+  flexDirection: 'column', 
+  gap: '5px',
+  width: '100%',
+  maxWidth: '280px'   
 }
 
 const primaryButtonStyle = (isMobile) => ({ 
@@ -392,7 +427,9 @@ const primaryButtonStyle = (isMobile) => ({
   borderRadius: '8px', 
   cursor: 'pointer',
   fontSize: '13px',
-  fontWeight: '600'
+  fontWeight: '600',
+  minWidth: isMobile ? '120px' : '140px',
+  textAlign: 'center'
 })
 
 const secondaryButtonStyle = (isMobile) => ({ 
@@ -403,7 +440,22 @@ const secondaryButtonStyle = (isMobile) => ({
   borderRadius: '8px', 
   cursor: 'pointer',
   fontSize: '13px',
-  fontWeight: '600'
+  fontWeight: '600',
+  minWidth: isMobile ? '120px' : '140px',
+  textAlign: 'center'
+})
+
+const purpleButton = (isMobile) => ({
+  background: '#7c3aed',
+  color: 'white',
+  border: 'none',
+  padding: '10px 18px', 
+  borderRadius: '8px', 
+  cursor: 'pointer',
+  fontSize: '13px',
+  fontWeight: '600',
+  minWidth: isMobile ? '120px' : '140px',
+  textAlign: 'center'
 })
 
 const mobileLogoutStyle = {
@@ -427,7 +479,6 @@ const logoutButtonStyle = {
   marginTop: '20px' 
 }
 
-const inputGroup = { display: 'flex', flexDirection: 'column', gap: '5px' }
 const labelStyle = { fontSize: '11px', fontWeight: 'bold', color: '#64748b', textTransform: 'uppercase' }
 const cardStyle = { background: 'white', padding: '15px', borderRadius: '12px', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }
 const badgeStyle = (type) => ({ background: type === 'Loading' ? '#e0f2fe' : '#fef2f2', color: type === 'Loading' ? '#0369a1' : '#b91c1c', padding: '4px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', textTransform: 'uppercase' })
